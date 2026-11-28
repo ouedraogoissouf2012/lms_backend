@@ -195,6 +195,16 @@ components:
           minimum: 1
           maximum: 60
           default: 1
+        filiere_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : une filiere LOCALE de l ecole (`/filieres`) ; nul la detache. D une autre ecole : 422."
+        niveau_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : un niveau d etudes LOCAL de l ecole (`/niveaux-etudes`) ; nul le detache. D une autre ecole : 422."
 
     MatiereUpdateInput:
       type: object
@@ -220,6 +230,16 @@ components:
           type: integer
           minimum: 1
           maximum: 60
+        filiere_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : une filiere LOCALE de l ecole (`/filieres`) ; nul la detache. D une autre ecole : 422."
+        niveau_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : un niveau d etudes LOCAL de l ecole (`/niveaux-etudes`) ; nul le detache. D une autre ecole : 422."
 
     MatiereCreated:
       type: object
@@ -245,6 +265,10 @@ components:
               type: integer
             credit:
               type: integer
+            filiere:
+              $ref: '#/components/schemas/StructureRattachee'
+            niveau:
+              $ref: '#/components/schemas/StructureRattachee'
 
     ClasseMatiereUpdateInput:
       type: object
@@ -565,6 +589,16 @@ components:
             FACULTATIF. Elle doit etre de cet etablissement et recevoir encore des
             inscriptions (ni annulee, ni close, ni archivee, ni purgee) : sinon 422
             sur `training_session_id`, sans qu aucune classe soit creee.
+        filiere_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : une filiere LOCALE de l ecole (`/filieres`) ; nul la detache. D une autre ecole : 422."
+        niveau_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : un niveau d etudes LOCAL de l ecole (`/niveaux-etudes`) ; nul le detache. D une autre ecole : 422."
 
     # #905 — une ligne de la collection des classes locales ; #1652 la rend aussi apres un
     # archivage ou un desarchivage, pour que l ecran la remplace sur place.
@@ -605,6 +639,10 @@ components:
           format: date-time
           nullable: true
           description: "Date d archive (#1652) ; `null` pour une classe active."
+        filiere:
+          $ref: '#/components/schemas/StructureRattachee'
+        niveau:
+          $ref: '#/components/schemas/StructureRattachee'
 
     # #1652 — la reponse d un archivage ou d un desarchivage.
     ClasseLocaleArchivage:
@@ -617,7 +655,35 @@ components:
         data:
           $ref: '#/components/schemas/ClasseLocaleLigne'
 
-    # #905 — une page de classes locales, chacune avec l etat de son code.
+    # #1648 - une filiere ou un niveau d etudes local, dans la forme du volet KLASSCI.
+    ElementDeStructure:
+      type: object
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        code:
+          type: string
+          nullable: true
+        ordre:
+          type: integer
+          nullable: true
+          description: "Niveaux seulement"
+
+    # #1648 B - la filiere ou le niveau LOCAL d une classe ou d une matiere, `null` sans rattachement.
+    StructureRattachee:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: integer
+        nom:
+          type: string
+        code:
+          type: string
+          nullable: true
+
     # #1806 - une sous-periode d une periode de formation.
     SousPeriode:
       type: object
@@ -638,6 +704,7 @@ components:
           type: integer
           nullable: true
 
+    # #905 — une page de classes locales, chacune avec l etat de son code.
     ClassesLocalesPage:
       type: object
       properties:
@@ -901,6 +968,10 @@ components:
               type: integer
               nullable: true
               description: "La CAPACITE de la classe (#1358) ; `null` quand elle n est pas renseignee."
+            filiere:
+              $ref: '#/components/schemas/StructureRattachee'
+            niveau:
+              $ref: '#/components/schemas/StructureRattachee'
 
     ClasseUpdateInput:
       type: object
@@ -918,6 +989,16 @@ components:
           type: string
           maxLength: 2000
           nullable: true
+        filiere_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : une filiere LOCALE de l ecole (`/filieres`) ; nul la detache. D une autre ecole : 422."
+        niveau_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: "#1648 : un niveau d etudes LOCAL de l ecole (`/niveaux-etudes`) ; nul le detache. D une autre ecole : 422."
 
     TrainingSessionInput:
       type: object
@@ -4614,6 +4695,128 @@ components:
                   type: array
                   items:
                     $ref: '#/components/schemas/TuteurDuDossier'
+
+    DemandeDInscription:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - type
+        - etat
+        - nom
+        - prenoms
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [nouvelle, reinscription]
+        etat:
+          type: string
+          enum: [recue, en_examen, acceptee, inscrite, rejetee]
+        nom:
+          type: string
+        prenoms:
+          type: string
+        date_naissance:
+          type: string
+          format: date
+          nullable: true
+        genre:
+          type: string
+          enum: [F, M, null]
+          nullable: true
+        declarant_nom:
+          type: string
+        declarant_relation:
+          type: string
+        declarant_telephone:
+          type: string
+          nullable: true
+        declarant_courriel:
+          type: string
+          nullable: true
+        classe_souhaitee:
+          type: string
+          nullable: true
+        diplome_entree:
+          type: string
+          nullable: true
+        motif_rejet:
+          type: string
+          nullable: true
+        traite_le:
+          type: string
+          format: date-time
+          nullable: true
+        depose_le:
+          type: string
+          format: date-time
+          nullable: true
+
+    DemandeDInscriptionReponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/DemandeDInscription'
+
+    PieceAFournir:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - code
+        - libelle
+        - forme
+        - quantite
+        - portee
+        - obligatoire
+        - en_service
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        libelle:
+          type: string
+        consigne:
+          type: string
+          nullable: true
+        forme:
+          type: string
+          enum: [original, copie]
+        quantite:
+          type: integer
+        portee:
+          type: string
+          enum: [une_fois, chaque_inscription]
+        validite_jours:
+          type: integer
+          nullable: true
+        obligatoire:
+          type: boolean
+        en_service:
+          type: boolean
+
+    PieceAFournirReponse:
+      type: object
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PieceAFournir'
 
     ValidationFailed:
       type: object
@@ -9418,6 +9621,602 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /demandes-inscription:
+    post:
+      tags:
+        - Admissions
+      operationId: deposerUneDemandeDInscription
+      summary: "Deposer une demande d inscription (porte publique, sans jeton)"
+      description: |
+        #1659. Une famille depose une demande aupres d une ecole autonome, designee par son `ecole`
+        (identifiant court). La reponse est TOUJOURS le meme 202 : ecole inconnue, inactive, KLASSCI,
+        plafond du jour atteint ou demande enregistree. Elle ne confirme ni l ecole, ni une adresse. Seule
+        une ecole autonome et active enregistre la demande. Le consentement est obligatoire. Limite nommee
+        `demandes-inscription` par adresse IP.
+
+        Les 400 et 403 ci-dessous ne viennent pas de cette porte : ils sont ceux de `ResolveInstitution`,
+        commun a toute l API, si la requete porte un en-tete `X-Institution` ou un jeton (le formulaire n en
+        envoie aucun).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - ecole
+                - type
+                - nom
+                - prenoms
+                - declarant_nom
+                - declarant_relation
+                - consentement
+              properties:
+                ecole:
+                  type: string
+                  maxLength: 100
+                type:
+                  type: string
+                  enum: [nouvelle, reinscription]
+                nom:
+                  type: string
+                  maxLength: 100
+                prenoms:
+                  type: string
+                  maxLength: 150
+                date_naissance:
+                  type: string
+                  format: date
+                  nullable: true
+                genre:
+                  type: string
+                  enum: [F, M, null]
+                  nullable: true
+                declarant_nom:
+                  type: string
+                  maxLength: 150
+                declarant_relation:
+                  type: string
+                  enum: [pere, mere, tuteur, eleve, autre]
+                declarant_telephone:
+                  type: string
+                  maxLength: 30
+                  nullable: true
+                  description: "Telephone ou courriel : l un des deux au moins."
+                declarant_courriel:
+                  type: string
+                  format: email
+                  nullable: true
+                classe_souhaitee:
+                  type: string
+                  maxLength: 100
+                  nullable: true
+                diplome_entree:
+                  type: string
+                  maxLength: 100
+                  nullable: true
+                consentement:
+                  type: boolean
+                  description: "Doit etre vrai : l accord pour que l etablissement traite ces informations."
+      responses:
+        '202':
+          description: "Toujours la meme reponse"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - message
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          $ref: '#/components/responses/EtablissementDesactive'
+        '422':
+          description: "Champ absent ou invalide, consentement absent. Ne dit rien de l ecole."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags:
+        - Admissions
+      operationId: listerLesDemandesDInscription
+      summary: "Les demandes d inscription de l ecole (gestion)"
+      description: |
+        #1659. Gestion d une ecole autonome. Forme commune des listes (#1647). `meta.counts` : le nombre de
+        demandes par etat, MESURE (chaque etat present, 0 compris). `a_traiter` : recues et en examen.
+      security:
+        - sanctum: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum: [nouvelle, reinscription]
+        - name: etat
+          in: query
+          schema:
+            type: string
+            enum: [recue, en_examen, acceptee, inscrite, rejetee]
+        - name: a_traiter
+          in: query
+          schema:
+            type: boolean
+        - name: direction
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: per_page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: "Une page de demandes"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                  - meta
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - data
+                      - current_page
+                      - per_page
+                      - total
+                      - last_page
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DemandeDInscription'
+                      current_page:
+                        type: integer
+                      per_page:
+                        type: integer
+                      total:
+                        type: integer
+                      last_page:
+                        type: integer
+                  meta:
+                    type: object
+                    required:
+                      - counts
+                    properties:
+                      counts:
+                        type: object
+                        additionalProperties: false
+                        required:
+                          - recue
+                          - en_examen
+                          - acceptee
+                          - inscrite
+                          - rejetee
+                        properties:
+                          recue:
+                            type: integer
+                          en_examen:
+                            type: integer
+                          acceptee:
+                            type: integer
+                          inscrite:
+                            type: integer
+                          rejetee:
+                            type: integer
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '403':
+          description: "Hors de la gestion d une ecole ; ou ecole dont KLASSCI tient les inscriptions (`reason: enrolment_managed_by_klassci` ; une admission suit le droit d inscription). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Parametre hors regles."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /demandes-inscription/{demande}:
+    get:
+      tags:
+        - Admissions
+      operationId: lireUneDemandeDInscription
+      summary: "Une demande d inscription (gestion)"
+      security:
+        - sanctum: []
+      parameters:
+        - name: demande
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "La demande"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandeDInscriptionReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion d une ecole ; ou ecole dont KLASSCI tient les inscriptions (`reason: enrolment_managed_by_klassci` ; une admission suit le droit d inscription). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Demande introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /demandes-inscription/{demande}/examiner:
+    post:
+      tags:
+        - Admissions
+      operationId: examinerUneDemandeDInscription
+      summary: "Passer une demande en examen"
+      description: "#1659. `recue` vers `en_examen`. Hors circuit : 409 `etat_de_la_demande`."
+      security:
+        - sanctum: []
+      parameters:
+        - name: demande
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Demande en examen"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandeDInscriptionReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion d une ecole ; ou ecole dont KLASSCI tient les inscriptions (`reason: enrolment_managed_by_klassci` ; une admission suit le droit d inscription). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Demande introuvable dans l etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '409':
+          description: "La demande n est pas `recue` (`reason: etat_de_la_demande`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /demandes-inscription/{demande}/rejeter:
+    post:
+      tags:
+        - Admissions
+      operationId: rejeterUneDemandeDInscription
+      summary: "Rejeter une demande, avec motif"
+      description: "#1659. Depuis `recue` ou `en_examen`. Motif obligatoire. Hors circuit : 409 `etat_de_la_demande`."
+      security:
+        - sanctum: []
+      parameters:
+        - name: demande
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - motif
+              properties:
+                motif:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: "Demande rejetee"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DemandeDInscriptionReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion d une ecole ; ou ecole dont KLASSCI tient les inscriptions (`reason: enrolment_managed_by_klassci` ; une admission suit le droit d inscription). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Demande introuvable dans l etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '409':
+          description: "La demande est deja decidee (`reason: etat_de_la_demande`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Motif absent ou trop long."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /pieces-a-fournir:
+    get:
+      tags:
+        - Dossiers
+      operationId: listerLesPiecesAFournir
+      summary: "Le catalogue des pieces a fournir de l ecole"
+      description: |
+        #1661. Gestion d une ecole autonome. Triees par libelle. `en_service` filtre les pieces en service ou
+        desactivees. Une piece vaut pour toute l ecole (ciblage par filiere et niveau apres #1648).
+      security:
+        - sanctum: []
+      parameters:
+        - name: en_service
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: "Le catalogue"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PieceAFournir'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI (`reason: catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+        - Dossiers
+      operationId: ajouterUnePieceAFournir
+      summary: "Ajouter une piece au catalogue"
+      description: |
+        #1661. Le `code` (minuscules, chiffres, `_`) est unique dans l ecole et ne change plus : une
+        reserve d inscription l attend.
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - code
+                - libelle
+                - forme
+                - portee
+              properties:
+                code:
+                  type: string
+                  pattern: '^[a-z0-9_]{2,40}$'
+                libelle:
+                  type: string
+                  maxLength: 150
+                consigne:
+                  type: string
+                  maxLength: 500
+                  nullable: true
+                forme:
+                  type: string
+                  enum: [original, copie]
+                quantite:
+                  type: integer
+                  minimum: 1
+                  maximum: 20
+                portee:
+                  type: string
+                  enum: [une_fois, chaque_inscription]
+                validite_jours:
+                  type: integer
+                  minimum: 1
+                  maximum: 3650
+                  nullable: true
+                obligatoire:
+                  type: boolean
+      responses:
+        '201':
+          description: "Piece ajoutee"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PieceAFournirReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI (`reason: catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Champ absent ou invalide ; code deja pris dans l ecole."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /pieces-a-fournir/{piece}:
+    put:
+      tags:
+        - Dossiers
+      operationId: modifierUnePieceAFournir
+      summary: "Modifier ou desactiver une piece"
+      description: "#1661. Champs facultatifs ; le `code` ne change pas. `en_service: false` desactive la piece (pas de suppression)."
+      security:
+        - sanctum: []
+      parameters:
+        - name: piece
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                libelle:
+                  type: string
+                  maxLength: 150
+                consigne:
+                  type: string
+                  maxLength: 500
+                  nullable: true
+                forme:
+                  type: string
+                  enum: [original, copie]
+                quantite:
+                  type: integer
+                  minimum: 1
+                  maximum: 20
+                portee:
+                  type: string
+                  enum: [une_fois, chaque_inscription]
+                validite_jours:
+                  type: integer
+                  minimum: 1
+                  maximum: 3650
+                  nullable: true
+                obligatoire:
+                  type: boolean
+                en_service:
+                  type: boolean
+      responses:
+        '200':
+          description: "Piece mise a jour"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PieceAFournirReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI (`reason: catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Piece introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Champ invalide, ou code envoye."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /users:
     post:
       tags:
@@ -13798,6 +14597,382 @@ paths:
           $ref: '#/components/responses/EtablissementDesactive'
 
   # ============ PROXY ROUTES (KLASSCI) ============
+  /filieres:
+    post:
+      tags:
+        - Session de formation
+      summary: "Creer une filiere (ecole qui tient son catalogue)"
+      description: |
+        #1648. La lecture reste `GET /proxy/filieres` et `GET /proxy/structure`.
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle:
+                  type: string
+                  maxLength: 191
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  description: "Unique dans l ecole, a la casse et aux espaces pres ; vide : sans code"
+      responses:
+        '201':
+          description: "Cree"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ElementDeStructure'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "`libelle` absent ou vide, valeur invalide, ou code deja employe (`field_code_already_used`, sous `code`)"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /filieres/{id}:
+    patch:
+      tags:
+        - Session de formation
+      summary: "Modifier une filiere (seuls les champs envoyes changent)"
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle:
+                  type: string
+                  maxLength: 191
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  description: "Unique dans l ecole, a la casse et aux espaces pres ; vide : sans code"
+      responses:
+        '200':
+          description: "Modifie"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ElementDeStructure'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Une filiere introuvable DANS CET ETABLISSEMENT"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "`libelle` absent ou vide, valeur invalide, ou code deja employe (`field_code_already_used`, sous `code`)"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+        - Session de formation
+      summary: "Supprimer une filiere"
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: "Supprime"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Une filiere introuvable DANS CET ETABLISSEMENT"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "`field_in_use` (#1648 B) : l element est employe par une classe ou une matiere ; detachez-les d abord."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /niveaux-etudes:
+    post:
+      tags:
+        - Session de formation
+      summary: "Creer un niveau d etudes (ecole qui tient son catalogue)"
+      description: |
+        #1648. La lecture reste `GET /proxy/niveaux-etudes` et `GET /proxy/structure`.
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [libelle]
+              properties:
+                libelle:
+                  type: string
+                  maxLength: 191
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  description: "Unique dans l ecole, a la casse et aux espaces pres ; vide : sans code"
+                ordre:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000
+                  nullable: true
+                  description: "Trie la liste (L1 < L2) ; nul : apres, par libelle"
+      responses:
+        '201':
+          description: "Cree"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ElementDeStructure'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "`libelle` absent ou vide, valeur invalide, ou code deja employe (`level_code_already_used`, sous `code`)"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /niveaux-etudes/{id}:
+    patch:
+      tags:
+        - Session de formation
+      summary: "Modifier un niveau d etudes (seuls les champs envoyes changent)"
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                libelle:
+                  type: string
+                  maxLength: 191
+                code:
+                  type: string
+                  maxLength: 50
+                  nullable: true
+                  description: "Unique dans l ecole, a la casse et aux espaces pres ; vide : sans code"
+                ordre:
+                  type: integer
+                  minimum: 0
+                  maximum: 1000
+                  nullable: true
+                  description: "Trie la liste (L1 < L2) ; nul : apres, par libelle"
+      responses:
+        '200':
+          description: "Modifie"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ElementDeStructure'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Un niveau d etudes introuvable DANS CET ETABLISSEMENT"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "`libelle` absent ou vide, valeur invalide, ou code deja employe (`level_code_already_used`, sous `code`)"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+        - Session de formation
+      summary: "Supprimer un niveau d etudes"
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: "Supprime"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant, ou catalogue venant de KLASSCI (`catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Un niveau d etudes introuvable DANS CET ETABLISSEMENT"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "`level_in_use` (#1648 B) : l element est employe par une classe ou une matiere ; detachez-les d abord."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /proxy/structure:
     get:
       tags:
@@ -14424,6 +15599,11 @@ paths:
       tags:
         - Proxy / KLASSCI
       summary: "Get branches/programs"
+      description: |
+        Meme route, autre source (ADR-EI-01, #1648) : dans une ecole KLASSCI, relaye KLASSCI ;
+        dans une ecole qui tient son catalogue, ses elements LOCAUX, `{id, nom, code}` (et
+        `ordre` pour un niveau), tries. Avant #1648, cette route appelait KLASSCI meme dans une
+        ecole qui n en a pas : une panne.
       security:
         - sanctum: []
       responses:
@@ -14443,6 +15623,11 @@ paths:
       tags:
         - Proxy / KLASSCI
       summary: "Get study levels"
+      description: |
+        Meme route, autre source (ADR-EI-01, #1648) : dans une ecole KLASSCI, relaye KLASSCI ;
+        dans une ecole qui tient son catalogue, ses elements LOCAUX, `{id, nom, code}` (et
+        `ordre` pour un niveau), tries. Avant #1648, cette route appelait KLASSCI meme dans une
+        ecole qui n en a pas : une panne.
       security:
         - sanctum: []
       responses:

@@ -40,6 +40,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "DELETE api/classes/{classe}/eleves/{eleve}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "DELETE api/classes/{classe}/matieres/{matiere}": [
         "coordinateur",
         "coordinator",
@@ -216,6 +224,14 @@
         "supradmin"
     ],
     "DELETE api/v1/classes/{classe}/code-inscription": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "DELETE api/v1/classes/{classe}/eleves/{eleve}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -724,6 +740,22 @@
         "supradmin"
     ],
     "GET api/lms/notifications/preferences/{userId}": "*",
+    "GET api/lms/presences": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/seances/history": [
         "enseignant",
         "teacher",
@@ -1259,6 +1291,22 @@
         "supradmin"
     ],
     "GET api/v1/lms/notifications/preferences/{userId}": "*",
+    "GET api/v1/lms/presences": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/lms/seances/history": [
         "enseignant",
         "teacher",
@@ -1761,6 +1809,14 @@
         "supradmin"
     ],
     "POST api/classes/{classe}/desarchiver": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/classes/{classe}/eleves": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -2452,6 +2508,14 @@
         "supradmin"
     ],
     "POST api/v1/classes/{classe}/desarchiver": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/classes/{classe}/eleves": [
         "coordinateur",
         "coordinator",
         "admin",

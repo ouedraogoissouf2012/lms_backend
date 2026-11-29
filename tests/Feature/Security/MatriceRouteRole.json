@@ -79,6 +79,14 @@
         "supradmin"
     ],
     "DELETE api/files/{file}": "*",
+    "DELETE api/filieres/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "DELETE api/forum/posts/{post}": "*",
     "DELETE api/forum/topics/{topic}": "*",
     "DELETE api/knowledge-checks/{id}": "*",
@@ -115,6 +123,14 @@
     "DELETE api/lms/seances/{seanceId}": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "DELETE api/niveaux-etudes/{id}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -238,6 +254,14 @@
         "supradmin"
     ],
     "DELETE api/v1/files/{file}": "*",
+    "DELETE api/v1/filieres/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "DELETE api/v1/forum/posts/{post}": "*",
     "DELETE api/v1/forum/topics/{topic}": "*",
     "DELETE api/v1/knowledge-checks/{id}": "*",
@@ -274,6 +298,14 @@
     "DELETE api/v1/lms/seances/{seanceId}": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "DELETE api/v1/niveaux-etudes/{id}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -472,8 +504,30 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/demandes-inscription": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/demandes-inscription/{demande}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/documentation": "*",
     "GET api/eleves/{eleve}/dossier": "*",
+    "GET api/eleves/{eleve}/export": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/eleves/{eleve}/photo": "*",
     "GET api/evaluations": "*",
     "GET api/evaluations/student": "*",
@@ -528,6 +582,14 @@
     "GET api/lessons/{id}/progress": "*",
     "GET api/lessons/{lessonId}/chapter-progress": "*",
     "GET api/lessons/{lessonId}/chapters": "*",
+    "GET api/lmd/arbre": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/attendance/history": "*",
     "GET api/lms/classes/etablissement": [
         "coordinateur",
@@ -721,6 +783,14 @@
     "GET api/notifications/recent": "*",
     "GET api/notifications/unread-count": "*",
     "GET api/oauth2-callback": "*",
+    "GET api/pieces-a-fournir": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/ping": "*",
     "GET api/programs": [
         "coordinateur",
@@ -961,7 +1031,29 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/demandes-inscription": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/demandes-inscription/{demande}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/eleves/{eleve}/dossier": "*",
+    "GET api/v1/eleves/{eleve}/export": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/eleves/{eleve}/photo": "*",
     "GET api/v1/evaluations": "*",
     "GET api/v1/evaluations/student": "*",
@@ -1016,6 +1108,14 @@
     "GET api/v1/lessons/{id}/progress": "*",
     "GET api/v1/lessons/{lessonId}/chapter-progress": "*",
     "GET api/v1/lessons/{lessonId}/chapters": "*",
+    "GET api/v1/lmd/arbre": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/lms/attendance/history": "*",
     "GET api/v1/lms/classes/etablissement": [
         "coordinateur",
@@ -1208,6 +1308,14 @@
     "GET api/v1/notifications": "*",
     "GET api/v1/notifications/recent": "*",
     "GET api/v1/notifications/unread-count": "*",
+    "GET api/v1/pieces-a-fournir": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/ping": "*",
     "GET api/v1/programs": [
         "coordinateur",
@@ -1300,6 +1408,7 @@
     "PATCH api/admin/institutions/{id}/toggle": [
         "supradmin"
     ],
+    "PATCH api/auth/me": "*",
     "PATCH api/banque/categories/{id}": [
         "enseignant",
         "teacher",
@@ -1336,7 +1445,47 @@
         "superAdmin",
         "supradmin"
     ],
+    "PATCH api/filieres/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/lmd/domaines/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/lmd/mentions/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/lmd/parcours/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PATCH api/matieres/{matiere}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/niveaux-etudes/{id}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -1358,6 +1507,7 @@
     "PATCH api/v1/admin/institutions/{id}/toggle": [
         "supradmin"
     ],
+    "PATCH api/v1/auth/me": "*",
     "PATCH api/v1/banque/categories/{id}": [
         "enseignant",
         "teacher",
@@ -1394,7 +1544,47 @@
         "superAdmin",
         "supradmin"
     ],
+    "PATCH api/v1/filieres/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/v1/lmd/domaines/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/v1/lmd/mentions/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/v1/lmd/parcours/{id}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PATCH api/v1/matieres/{matiere}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PATCH api/v1/niveaux-etudes/{id}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -1560,6 +1750,23 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/demandes-inscription": "*",
+    "POST api/demandes-inscription/{demande}/examiner": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/demandes-inscription/{demande}/rejeter": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/eleves/{eleve}/photo": [
         "coordinateur",
         "coordinator",
@@ -1619,6 +1826,14 @@
         "supradmin"
     ],
     "POST api/files/upload": "*",
+    "POST api/filieres": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/forum/posts/{post}/solution": "*",
     "POST api/forum/topics": "*",
     "POST api/forum/topics/{topic}/close": [
@@ -1708,6 +1923,30 @@
     "POST api/lessons/{lessonId}/chapters/reorder": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/lmd/domaines": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/lmd/mentions": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/lmd/parcours": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -1890,8 +2129,24 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/niveaux-etudes": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/notifications/mark-all-as-read": "*",
     "POST api/notifications/{id}/mark-as-read": "*",
+    "POST api/pieces-a-fournir": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/programs": [
         "coordinateur",
         "coordinator",
@@ -2165,6 +2420,23 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/v1/demandes-inscription": "*",
+    "POST api/v1/demandes-inscription/{demande}/examiner": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/demandes-inscription/{demande}/rejeter": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/eleves/{eleve}/photo": [
         "coordinateur",
         "coordinator",
@@ -2224,6 +2496,14 @@
         "supradmin"
     ],
     "POST api/v1/files/upload": "*",
+    "POST api/v1/filieres": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/forum/posts/{post}/solution": "*",
     "POST api/v1/forum/topics": "*",
     "POST api/v1/forum/topics/{topic}/close": [
@@ -2313,6 +2593,30 @@
     "POST api/v1/lessons/{lessonId}/chapters/reorder": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/lmd/domaines": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/lmd/mentions": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/lmd/parcours": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -2495,8 +2799,24 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/v1/niveaux-etudes": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/notifications/mark-all-as-read": "*",
     "POST api/v1/notifications/{id}/mark-as-read": "*",
+    "POST api/v1/pieces-a-fournir": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/programs": [
         "coordinateur",
         "coordinator",
@@ -2625,6 +2945,7 @@
     "PUT api/admin/institutions/{id}": [
         "supradmin"
     ],
+    "PUT api/auth/me/password": "*",
     "PUT api/banque/questions/{id}": [
         "enseignant",
         "teacher",
@@ -2697,6 +3018,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/pieces-a-fournir/{piece}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/proxy/cours/{id}/statut": [
         "enseignant",
         "teacher",
@@ -2748,6 +3077,7 @@
     "PUT api/v1/admin/institutions/{id}": [
         "supradmin"
     ],
+    "PUT api/v1/auth/me/password": "*",
     "PUT api/v1/banque/questions/{id}": [
         "enseignant",
         "teacher",
@@ -2813,6 +3143,14 @@
     "PUT api/v1/lms/seances/{seanceId}/appel": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PUT api/v1/pieces-a-fournir/{piece}": [
         "coordinateur",
         "coordinator",
         "admin",

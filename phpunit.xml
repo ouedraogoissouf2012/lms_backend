@@ -31,9 +31,14 @@
     <php>
         <ini name="display_errors" value="1"/>
         <ini name="error_reporting" value="-1"/>
-        <!-- Suite complète bootstrappe ~150 MB de container Laravel + fixtures.
-             128 MB par défaut PHP fait OOM avec dump de stack massif. -->
-        <ini name="memory_limit" value="512M"/>
+        <!-- #1876 (29/11) : la limite suit la MESURE de la suite complète, faite en CI sur les trois
+             jambes (#1877). Pic relevé : 504 à 506 Mo pour 6 636 à 6 639 tests ; croissance régulière,
+             de 116 Mo après le premier test à 482 Mo après le dernier, sans classe qui retienne l'essentiel
+             (les 25 premières : 51 % de la mémoire retenue, la première ~10 %, du code chargé une fois).
+             512 Mo laissaient 0 à 8 Mo de marge. 1G en laisse ~518 Mo, soit de l'ordre de 6 000 tests de
+             plus à la pente de #1356 (87 Ko par test). Récidive de #1356 : la pente se lit à chaque CI,
+             étape « Mémoire de la suite, par classe » (scripts/memoire-des-tests.php). -->
+        <ini name="memory_limit" value="1G"/>
         <ini name="xdebug.mode" value="coverage"/>
         <!-- #948 : la suite part du réglage de l'image de production, qui ne charge
              pas php.ini-production. setup-php, en CI, l'active d'office : sans

@@ -40,6 +40,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "DELETE api/classes/{classe}/eleves/{eleve}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "DELETE api/classes/{classe}/matieres/{matiere}": [
         "coordinateur",
         "coordinator",
@@ -208,6 +216,14 @@
         "supradmin"
     ],
     "DELETE api/v1/classes/{classe}/code-inscription": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "DELETE api/v1/classes/{classe}/eleves/{eleve}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -702,6 +718,22 @@
         "supradmin"
     ],
     "GET api/lms/notifications/preferences/{userId}": "*",
+    "GET api/lms/presences": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/seances/history": [
         "enseignant",
         "teacher",
@@ -848,6 +880,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/reclamations": "*",
     "GET api/search": "*",
     "GET api/search/history": "*",
     "GET api/search/suggestions": "*",
@@ -1228,6 +1261,22 @@
         "supradmin"
     ],
     "GET api/v1/lms/notifications/preferences/{userId}": "*",
+    "GET api/v1/lms/presences": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/lms/seances/history": [
         "enseignant",
         "teacher",
@@ -1373,6 +1422,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/reclamations": "*",
     "GET api/v1/search": "*",
     "GET api/v1/search/history": "*",
     "GET api/v1/search/suggestions": "*",
@@ -1734,6 +1784,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/classes/{classe}/eleves": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/classes/{classe}/eleves/{eleve}/muter": [
         "coordinateur",
         "coordinator",
@@ -1794,6 +1852,27 @@
         "supradmin"
     ],
     "POST api/evaluations/{id}/publish": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/evaluations/{id}/reclamations": "*",
+    "POST api/evaluations/{id}/reclamations/{reclamation}/avis": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/evaluations/{id}/reclamations/{reclamation}/decision": [
         "enseignant",
         "teacher",
         "coordinateur",
@@ -2404,6 +2483,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/v1/classes/{classe}/eleves": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/classes/{classe}/eleves/{eleve}/muter": [
         "coordinateur",
         "coordinator",
@@ -2464,6 +2551,27 @@
         "supradmin"
     ],
     "POST api/v1/evaluations/{id}/publish": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/evaluations/{id}/reclamations": "*",
+    "POST api/v1/evaluations/{id}/reclamations/{reclamation}/avis": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/evaluations/{id}/reclamations/{reclamation}/decision": [
         "enseignant",
         "teacher",
         "coordinateur",

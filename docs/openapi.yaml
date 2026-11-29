@@ -2663,6 +2663,128 @@ components:
                 nullable: true
                 enum: [en_attente, validee, rejetee, null]
 
+    PresencesDeLEcole:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required: [presences, page, derniere_page, total]
+          properties:
+            presences:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [seance_id, date_seance, classe_id, matiere_id, eleve_id, eleve_nom, marque]
+                properties:
+                  seance_id:
+                    type: integer
+                  date_seance:
+                    type: string
+                    format: date-time
+                    nullable: true
+                  classe_id:
+                    type: integer
+                  matiere_id:
+                    type: integer
+                    nullable: true
+                  eleve_id:
+                    type: integer
+                  eleve_nom:
+                    type: string
+                    nullable: true
+                  marque:
+                    type: string
+                    enum: [present, late, absent, excused]
+            page:
+              type: integer
+            derniere_page:
+              type: integer
+            total:
+              type: integer
+
+    SyntheseDesPresences:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required: [du, au, seuil, eleves, classes, sous_le_seuil]
+          properties:
+            du:
+              type: string
+              format: date
+            au:
+              type: string
+              format: date
+            seuil:
+              type: integer
+            eleves:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [eleve_id, nom, classe_id, presences, retards, absences_justifiees, absences, taux]
+                properties:
+                  eleve_id:
+                    type: integer
+                  nom:
+                    type: string
+                    nullable: true
+                  classe_id:
+                    type: integer
+                  presences:
+                    type: integer
+                  retards:
+                    type: integer
+                  absences_justifiees:
+                    type: integer
+                  absences:
+                    type: integer
+                  taux:
+                    type: integer
+                    nullable: true
+            classes:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [classe_id, libelle, presences, retards, absences_justifiees, absences, taux]
+                properties:
+                  classe_id:
+                    type: integer
+                  libelle:
+                    type: string
+                    nullable: true
+                  presences:
+                    type: integer
+                  retards:
+                    type: integer
+                  absences_justifiees:
+                    type: integer
+                  absences:
+                    type: integer
+                  taux:
+                    type: integer
+                    nullable: true
+            sous_le_seuil:
+              type: array
+              items:
+                type: integer
+
     SeanceCalendrier:
       type: object
       description: |
@@ -5353,6 +5475,10 @@ components:
             - seance_past
             - evaluation_locked
             - class_full
+            # #1619 : les refus de l admission par l ecole (AdmissionParLEcole), aussi ceux de la mutation.
+            - class_archived
+            - class_period_closed
+            - already_in_class
 
     # #806 — `reason` est FACULTATIF ici : un 401 Sanctum n en porte aucun.
     RefusKlassci:
@@ -5458,6 +5584,168 @@ components:
           type: string
           nullable: true
           maxLength: 2000
+    ReclamationDeNote:
+      type: object
+      description: "#1678 : la reclamation d une note."
+      required: [id, evaluation_id, copie_id, eleve, motif, statut, note_contestee, avis, decision, klassci, depose_le]
+      properties:
+        id:
+          type: integer
+        evaluation_id:
+          type: integer
+        evaluation_titre:
+          type: string
+          nullable: true
+        copie_id:
+          type: integer
+        eleve:
+          type: object
+          properties:
+            compte_id:
+              type: integer
+            nom:
+              type: string
+              nullable: true
+        motif:
+          type: string
+        statut:
+          type: string
+          enum: [deposee, avis_donne, tranchee]
+        note_contestee:
+          type: number
+          nullable: true
+        avis:
+          type: object
+          nullable: true
+          properties:
+            avis:
+              type: string
+              enum: [maintenir, corriger]
+            commentaire:
+              type: string
+              nullable: true
+            note_proposee:
+              type: number
+              nullable: true
+            le:
+              type: string
+              format: date-time
+              nullable: true
+        decision:
+          type: object
+          nullable: true
+          properties:
+            decision:
+              type: string
+              enum: [maintenue, corrigee]
+            commentaire:
+              type: string
+              nullable: true
+            note_decidee:
+              type: number
+              nullable: true
+            le:
+              type: string
+              format: date-time
+              nullable: true
+        klassci:
+          type: string
+          nullable: true
+          enum: [a_renvoyer, a_jour, null]
+          description: "Une note corrigee d une evaluation liee a KLASSCI : `a_renvoyer` tant que KLASSCI ne l a pas recue (un echec ou un refus de KLASSCI la laisse ainsi), puis `a_jour`. Nul sinon."
+        depose_le:
+          type: string
+          format: date-time
+          nullable: true
+    PeriodeDuBulletin:
+      type: object
+      description: "#1677 : un intervalle de dates nomme (une sous-periode S1, S2 s y traduira)."
+      required: [libelle, du, au]
+      properties:
+        libelle:
+          type: string
+          maxLength: 100
+        du:
+          type: string
+          format: date
+        au:
+          type: string
+          format: date
+    ModeleDeBulletin:
+      type: object
+      description: "#1677 : le modele de bulletin d une ecole."
+      required: [entete, signataires, bareme, blocs]
+      properties:
+        entete:
+          type: array
+          items:
+            type: string
+        signataires:
+          type: array
+          items:
+            type: object
+            required: [fonction, nom]
+            properties:
+              fonction:
+                type: string
+              nom:
+                type: string
+        bareme:
+          type: array
+          items:
+            type: object
+            required: [min, max, libelle]
+            properties:
+              min:
+                type: number
+              max:
+                type: number
+              libelle:
+                type: string
+        blocs:
+          type: array
+          items:
+            type: object
+            required: [libelle, matiere_ids]
+            properties:
+              libelle:
+                type: string
+              matiere_ids:
+                type: array
+                items:
+                  type: integer
+        mentions:
+          type: object
+          properties:
+            rang:
+              type: boolean
+            moyenne_classe:
+              type: boolean
+            assiduite:
+              type: boolean
+    AppreciationDeBulletin:
+      type: object
+      description: "#1677 : une appreciation, pour un eleve et une periode."
+      required: [id, eleve_id, matiere_id, periode, texte, decision, auteur_id]
+      properties:
+        id:
+          type: integer
+        eleve_id:
+          type: integer
+        matiere_id:
+          type: integer
+          nullable: true
+        periode:
+          $ref: '#/components/schemas/PeriodeDuBulletin'
+        texte:
+          type: string
+          nullable: true
+        decision:
+          type: string
+          nullable: true
+        auteur_id:
+          type: integer
+          nullable: true
     BilanDeClasse:
       type: object
       description: "#1676 : moyennes, rangs et reussite d une classe. L eleve ne recoit que `eleves` (sa ligne), sans `statistiques` ni `couverture`."
@@ -5817,6 +6105,26 @@ components:
                     (`/proxy/enseignants`) emet pour ce compte. Le client y reconnait sa
                     propre fiche sans connaitre le mode de l'ecole (#805). null pour un
                     compte qui n'est pas enseignant, ou que l'annuaire ecarte.
+        meta:
+          type: object
+          description: |
+            Les CAPACITES de l'ecole du compte, jamais son mode (#805) : chacune est
+            demandee a l'autorite ou a la source de son domaine. Sans etablissement,
+            toutes valent false. Le role reste juge par chaque route.
+          required: [peut_inscrire_localement, peut_gerer_catalogue_local, peut_suivre_les_presences]
+          properties:
+            peut_inscrire_localement:
+              type: boolean
+              description: "L'ecole inscrit ses apprenants dans le LMS (#805)."
+            peut_gerer_catalogue_local:
+              type: boolean
+              description: "L'ecole tient son catalogue (classes, matieres, sessions) dans le LMS (#1184)."
+            peut_suivre_les_presences:
+              type: boolean
+              description: |
+                L'ecole tient ses presences dans le LMS : `GET /lms/presences` et
+                `GET /lms/presences/synthese` lui repondent (#1683, front#689). false
+                en ecole KLASSCI, ou ces routes rendent 409 `attendance_managed_by_klassci`.
 
     User:
       type: object
@@ -7903,6 +8211,194 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefusMotive'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/presences:
+    get:
+      tags:
+        - Visio
+      operationId: listerPresences
+      parameters:
+        - name: du
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: true
+          description: "Au plus un an apres `du`."
+          schema:
+            type: string
+            format: date
+        - name: classe_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: matiere_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: eleve_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: marque
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [present, late, absent, excused]
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      summary: "Les presences de l ecole"
+      description: |
+        #1683. Paginee (50), par date de seance puis eleve.
+        Une presence est une paire (seance PASSEE et active de l'ecole, eleve
+        ACTIF de sa classe aujourd'hui). Sa marque est la marque de l'appel,
+        sinon la visio (connecte ou deconnecte : present) ; sans rien qui dise
+        une presence, l'eleve est absent.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Les presences de l ecole"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresencesDeLEcole'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Hors de la gestion de l'ecole ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Ecole KLASSCI : elle tient ses presences dans KLASSCI (`attendance_managed_by_klassci`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
+        '422':
+          description: "Plage ou filtres invalides."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/presences/synthese:
+    get:
+      tags:
+        - Visio
+      operationId: syntheseDesPresences
+      parameters:
+        - name: du
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: true
+          description: "Au plus un an apres `du`."
+          schema:
+            type: string
+            format: date
+        - name: classe_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: matiere_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: eleve_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: seuil
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+            default: 75
+      summary: "La synthese des presences"
+      description: |
+        #1683. Par eleve et par classe : presences (present + retard), retards,
+        absences justifiees, absences, et le taux = presences / (presences +
+        absences), les absences justifiees hors du denominateur (`null` sans
+        seance attendue). `sous_le_seuil` : les eleves dont le taux est sous
+        le seuil.
+        Une presence est une paire (seance PASSEE et active de l'ecole, eleve
+        ACTIF de sa classe aujourd'hui). Sa marque est la marque de l'appel,
+        sinon la visio (connecte ou deconnecte : present) ; sans rien qui dise
+        une presence, l'eleve est absent.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "La synthese des presences"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyntheseDesPresences'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Hors de la gestion de l'ecole ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Ecole KLASSCI : elle tient ses presences dans KLASSCI (`attendance_managed_by_klassci`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
+        '422':
+          description: "Plage ou filtres invalides."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -12514,6 +13010,544 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /evaluations/{id}/reclamations:
+    post:
+      tags:
+        - Evaluations
+      operationId: deposerUneReclamation
+      summary: "Reclamer la note de sa copie (#1678)"
+      description: |
+        L eleve conteste la note de SA copie finale, a la note visible, dans le delai de l ecole
+        (`settings.delai_reclamation_jours`, 7 par defaut) compte depuis la note finale. L enseignant
+        de l evaluation est notifie. Une seule reclamation ouverte par copie.
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motif]
+              properties:
+                motif:
+                  type: string
+                  minLength: 5
+                  maxLength: 2000
+      responses:
+        '201':
+          description: "La reclamation deposee."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReclamationDeNote'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Role sans ce droit (voir la description), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Evaluation, copie ou reclamation introuvable pour l appelant (absente, d un autre eleve ou d une autre ecole)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Une reclamation de cette note est deja en cours (`grade_claim_already_open`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Motif invalide (`errors`), ou delai passe (`grade_claim_too_late`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /evaluations/{id}/reclamations/{reclamation}/avis:
+    post:
+      tags:
+        - Evaluations
+      operationId: donnerUnAvisSurUneReclamation
+      summary: "L avis de l enseignant sur une reclamation (#1678)"
+      description: |
+        L auteur de l evaluation, ou l admin de l ecole (jamais le coordinateur, qui tranche), maintient
+        ou propose de corriger la note. La gestion est notifiee.
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: reclamation
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [avis]
+              properties:
+                avis:
+                  type: string
+                  enum: [maintenir, corriger]
+                commentaire:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
+                note_proposee:
+                  type: number
+                  nullable: true
+                  minimum: 0
+                  maximum: 20
+                  description: "Requise pour `corriger`."
+      responses:
+        '200':
+          description: "L avis donne."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReclamationDeNote'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Role sans ce droit (voir la description), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Evaluation, copie ou reclamation introuvable pour l appelant (absente, d un autre eleve ou d une autre ecole)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "La reclamation n est pas a cette etape (`grade_claim_wrong_step`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Saisie invalide (`errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /evaluations/{id}/reclamations/{reclamation}/decision:
+    post:
+      tags:
+        - Evaluations
+      operationId: trancherUneReclamation
+      summary: "La gestion tranche une reclamation (#1678)"
+      description: |
+        L admin ou le coordinateur de l ecole maintient la note, ou la corrige : la note qui compte
+        change (moyennes, rang et carnet suivent) et, pour une evaluation liee a KLASSCI, la copie est
+        a renvoyer (`klassci: a_renvoyer` tant que KLASSCI ne l a pas recue, meme apres un echec ou un
+        refus). L eleve est notifie.
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: reclamation
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision:
+                  type: string
+                  enum: [maintenue, corrigee]
+                note_decidee:
+                  type: number
+                  nullable: true
+                  minimum: 0
+                  maximum: 20
+                  description: "Requise pour `corrigee`."
+                commentaire:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
+      responses:
+        '200':
+          description: "La reclamation tranchee."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReclamationDeNote'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Role sans ce droit (voir la description), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Evaluation, copie ou reclamation introuvable pour l appelant (absente, d un autre eleve ou d une autre ecole)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "La reclamation n est pas a cette etape (`grade_claim_wrong_step`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Saisie invalide (`errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /reclamations:
+    get:
+      tags:
+        - Evaluations
+      operationId: listerLesReclamations
+      summary: "Les reclamations de notes, et leurs compteurs (#1678)"
+      description: |
+        L eleve lit les siennes ; l enseignant, celles de ses evaluations ; la gestion, toute l ecole.
+      security:
+        - sanctum: []
+      parameters:
+        - name: statut
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [deposee, avis_donne, tranchee]
+      responses:
+        '200':
+          description: "Les compteurs et les reclamations, les plus recentes d abord."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    required: [compteurs, reclamations]
+                    properties:
+                      compteurs:
+                        type: object
+                        required: [en_attente_enseignant, a_trancher, corrigees_30j, maintenues_30j, a_renvoyer_a_klassci]
+                        properties:
+                          en_attente_enseignant:
+                            type: integer
+                          a_trancher:
+                            type: integer
+                          corrigees_30j:
+                            type: integer
+                          maintenues_30j:
+                            type: integer
+                          a_renvoyer_a_klassci:
+                            type: integer
+                      reclamations:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ReclamationDeNote'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/bulletins/modele:
+    get:
+      tags:
+        - Evaluations
+      operationId: lireLeModeleDeBulletin
+      summary: "Le modele de bulletin de l ecole (#1677)"
+      description: "En-tete, signataires, bareme des appreciations, blocs de matieres et mentions. Sans modele, des valeurs neutres (toutes les mentions affichees)."
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Le modele."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ModeleDeBulletin'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Eleve (route du personnel), droit manquant (`report_card_management_only`, `report_card_subject_not_taught`, `class_not_taught`), ecole KLASSCI (`report_cards_managed_by_klassci`), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Evaluations
+      operationId: enregistrerLeModeleDeBulletin
+      summary: "Enregistrer le modele de bulletin (#1677)"
+      description: "La gestion (admin, coordinateur) seule. Un par ecole."
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModeleDeBulletin'
+      responses:
+        '200':
+          description: "Le modele enregistre."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ModeleDeBulletin'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Eleve (route du personnel), droit manquant (`report_card_management_only`, `report_card_subject_not_taught`, `class_not_taught`), ecole KLASSCI (`report_cards_managed_by_klassci`), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Saisie invalide (`errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /lms/classes/{classe}/appreciations:
+    get:
+      tags:
+        - Evaluations
+      operationId: lireLesAppreciations
+      summary: "Les appreciations d une classe pour une periode (#1677)"
+      description: "La gestion lit toute la classe ; l enseignant de la classe, ses matieres. La periode est un intervalle de dates nomme."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          description: "Identifiant de l espace source, comme le bilan de la classe."
+          schema:
+            type: integer
+        - name: libelle
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: du
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: "Les appreciations."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AppreciationDeBulletin'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Eleve (route du personnel), droit manquant (`report_card_management_only`, `report_card_subject_not_taught`, `class_not_taught`), ecole KLASSCI (`report_cards_managed_by_klassci`), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Classe introuvable dans l etablissement (`class_out_of_scope`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Periode invalide (`errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Evaluations
+      operationId: ecrireUneAppreciation
+      summary: "Ecrire une appreciation (#1677)"
+      description: "L appreciation d une matiere par son enseignant dans la classe ; la generale et la decision du conseil (`matiere_id` nul) par la gestion. Ecrire remplace la precedente de la meme case."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          description: "Identifiant de l espace source, comme le bilan de la classe."
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [periode, eleve_id]
+              properties:
+                periode:
+                  $ref: '#/components/schemas/PeriodeDuBulletin'
+                eleve_id:
+                  type: integer
+                matiere_id:
+                  type: integer
+                  nullable: true
+                  description: "La matiere (son enseignant) ; nul pour l appreciation generale et la decision (la gestion)."
+                texte:
+                  type: string
+                  nullable: true
+                  maxLength: 2000
+                decision:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+      responses:
+        '200':
+          description: "L appreciation ecrite."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/AppreciationDeBulletin'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Eleve (route du personnel), droit manquant (`report_card_management_only`, `report_card_subject_not_taught`, `class_not_taught`), ecole KLASSCI (`report_cards_managed_by_klassci`), ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Classe introuvable dans l etablissement (`class_out_of_scope`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Saisie invalide (`errors`), ou eleve hors de la classe (`student_not_in_class`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /classes:
     post:
       tags:
@@ -13403,6 +14437,157 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /classes/{classe}/eleves:
+    post:
+      tags:
+        - Session de formation
+      summary: "Inscrire un eleve existant dans une classe"
+      description: |
+        #1619. L entree decidee par l ecole (admin, coordinateur) : memes refus que la
+        mutation (classe archivee, Periode close, eleve deja actif, classe pleine). Une
+        ancienne adhesion est REACTIVEE, jamais doublee. `eleve_id` est l id LOCAL.
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - eleve_id
+              properties:
+                eleve_id:
+                  type: integer
+                  minimum: 1
+      responses:
+        '201':
+          description: "L eleve est inscrit"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      eleve_id:
+                        type: integer
+                      classe_id:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant ; ou inscriptions de l ecole tenues par KLASSCI (`enrolment_managed_by_klassci`, le droit d inscription, comme les demandes de #1817) ; ou classe miroir de KLASSCI (`catalogue_managed_by_klassci`, un refus motive). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Classe ou eleve introuvable DANS CET ETABLISSEMENT (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "`class_archived`, `class_period_closed`, `already_in_class`, `class_full` : la classe ne recoit pas cet eleve."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
+        '422':
+          description: "`eleve_id` absent, invalide, ou compte qui n est pas un eleve."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /classes/{classe}/eleves/{eleve}:
+    delete:
+      tags:
+        - Session de formation
+      summary: "Retirer un eleve d une classe"
+      description: |
+        #1619. L adhesion ACTIVE se ferme (`inactif`, datee, motif `retrait`). Le dossier,
+        les notes et les presences demeurent.
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eleve
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "L eleve est retire de la classe"
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      eleve_id:
+                        type: integer
+                      classe_id:
+                        type: integer
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role insuffisant ; ou inscriptions de l ecole tenues par KLASSCI (`enrolment_managed_by_klassci`, le droit d inscription, comme les demandes de #1817) ; ou classe miroir de KLASSCI (`catalogue_managed_by_klassci`, un refus motive). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Classe ou eleve introuvable DANS CET ETABLISSEMENT ; ou eleve sans adhesion dans la classe."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "`enrolment_not_active` : l adhesion n est pas active."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusMotive'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /classes/{classe}/code-inscription:
@@ -19559,7 +20744,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [lesson_published, forum_reply, quiz_available, grade_received, lesson_updated, forum_solution, quiz_deadline, visio_scheduled, visio_starting, evaluation_approaching, annonce, absence_justification_decided]
+            enum: [lesson_published, forum_reply, quiz_available, grade_received, lesson_updated, forum_solution, quiz_deadline, visio_scheduled, visio_starting, evaluation_approaching, annonce, absence_justification_decided, reclamation_deposee, reclamation_a_trancher, reclamation_tranchee]
         - name: per_page
           in: query
           schema:

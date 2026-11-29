@@ -521,7 +521,14 @@ jobs:
       # lui-même piloté par la matrice. Ajouter une jambe ne coûte désormais qu'une entrée
       # dans `include:`.
       - name: Run PHPUnit suite
-        run: vendor/bin/phpunit --no-coverage
+        run: vendor/bin/phpunit --no-coverage --log-events-verbose-text "$RUNNER_TEMP/phpunit-evenements.txt"
+
+      # #1876 (mesure) : la suite complète atteignait la limite mémoire de phpunit.xml. Chaque événement du
+      # journal porte memory_get_usage() ; le script en tire, classe par classe, la mémoire qu'elle retient.
+      # Imprimé même après un échec : c'est le chiffre qui explique l'échec.
+      - name: Mémoire de la suite, par classe (#1876)
+        if: always()
+        run: php scripts/memoire-des-tests.php "$RUNNER_TEMP/phpunit-evenements.txt" 25
 
   file-size-guard:
     name: File size guard (app ≤300 / models ≤150)

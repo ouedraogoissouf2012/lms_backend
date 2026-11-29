@@ -54,6 +54,8 @@ return [
         // #1661 : le catalogue des pièces à fournir (institution_id NOT NULL).
         'pieces_a_fournir',
         'creneaux',
+        // #1662 — les documents de scolarité émis ; table neuve, NOT NULL.
+        'documents_emis',
         // #1648 — filières et niveaux d'une école qui tient son catalogue ; tables neuves, NOT NULL.
         'filieres',
         'niveaux_etudes',

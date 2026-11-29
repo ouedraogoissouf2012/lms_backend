@@ -49,7 +49,18 @@ return [
         'dossiers_eleves',
         'tuteurs',
         'matricules_sequences',
+        // #1659 : les demandes d'inscription (institution_id NOT NULL).
+        'demandes_inscription',
+        // #1661 : le catalogue des pièces à fournir (institution_id NOT NULL).
+        'pieces_a_fournir',
         'creneaux',
+        // #1648 — filières et niveaux d'une école qui tient son catalogue ; tables neuves, NOT NULL.
+        'filieres',
+        'niveaux_etudes',
+        // #1654 — l'arbre LMD d'une école qui tient son catalogue ; tables neuves, NOT NULL.
+        'lmd_domaines',
+        'lmd_mentions',
+        'lmd_parcours',
         // #1806 — les sous-périodes d'une période ; table neuve, NOT NULL.
         'sous_periodes',
         'classes',

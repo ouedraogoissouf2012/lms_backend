@@ -852,6 +852,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/reclamations": "*",
     "GET api/search": "*",
     "GET api/search/history": "*",
     "GET api/search/suggestions": "*",
@@ -1381,6 +1382,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/reclamations": "*",
     "GET api/v1/search": "*",
     "GET api/v1/search/history": "*",
     "GET api/v1/search/suggestions": "*",
@@ -1802,6 +1804,27 @@
         "supradmin"
     ],
     "POST api/evaluations/{id}/publish": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/evaluations/{id}/reclamations": "*",
+    "POST api/evaluations/{id}/reclamations/{reclamation}/avis": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/evaluations/{id}/reclamations/{reclamation}/decision": [
         "enseignant",
         "teacher",
         "coordinateur",
@@ -2472,6 +2495,27 @@
         "supradmin"
     ],
     "POST api/v1/evaluations/{id}/publish": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/evaluations/{id}/reclamations": "*",
+    "POST api/v1/evaluations/{id}/reclamations/{reclamation}/avis": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/evaluations/{id}/reclamations/{reclamation}/decision": [
         "enseignant",
         "teacher",
         "coordinateur",

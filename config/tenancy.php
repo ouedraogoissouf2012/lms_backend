@@ -73,6 +73,8 @@ return [
         // #1677 (B1) : le modèle de bulletin d'une école, les appréciations.
         'modeles_de_bulletin',
         'appreciations_de_bulletin',
+        // #1678 : les réclamations de notes.
+        'reclamations_de_notes',
         // #1702 (D1) : la banque de questions.
         'categories_de_questions',
         'questions_de_banque',

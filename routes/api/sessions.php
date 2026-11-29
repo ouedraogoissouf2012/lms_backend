@@ -11,6 +11,7 @@ use App\Http\Controllers\API\LMS\LMSClasseEnrolmentCodeController;
 use App\Http\Controllers\API\LMS\LMSClasseMatiereController;
 use App\Http\Controllers\API\LMS\LMSClassePeriodeController;
 use App\Http\Controllers\API\LMS\LMSClasseWriteController;
+use App\Http\Controllers\API\LMS\LMSDocumentsController;
 use App\Http\Controllers\API\LMS\LMSMatiereWriteController;
 use App\Http\Controllers\API\LMS\LMSSousPeriodeController;
 use App\Http\Controllers\API\LMS\LMSStructureController;
@@ -104,6 +105,10 @@ Route::middleware(['auth:sanctum', 'klassci.sync', 'permission:formations.gerer'
         Route::post('/matieres', [LMSMatiereWriteController::class, 'store']);
         // La modifier (#1653) : une matiere LOCALE de son ecole ; son code y est unique.
         Route::patch('/matieres/{matiere}', [LMSMatiereWriteController::class, 'update'])->whereNumber('matiere');
+
+        // Emettre un document de scolarite pour un eleve inscrit (#1662) : certificat, attestation. Le PDF est
+        // rendu ; l emission est numerotee et journalisee. Ecole KLASSCI : 403 (KLASSCI fait autorite).
+        Route::post('/lms/eleves/{eleve}/documents', [LMSDocumentsController::class, 'store'])->whereNumber('eleve');
 
         // Les filieres et les niveaux d etudes d une ecole qui tient son catalogue (#1648). L element est fixe
         // par la route, jamais par le client ; les LECTURES restent /proxy/structure, /proxy/filieres et

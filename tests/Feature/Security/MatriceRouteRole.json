@@ -126,6 +126,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "DELETE api/lms/calendrier/{evenementId}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "DELETE api/lms/codes-emargement/{codeId}": [
         "enseignant",
         "teacher",
@@ -328,6 +336,14 @@
     "DELETE api/v1/lessons/{id}": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "DELETE api/v1/lms/calendrier/{evenementId}": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -696,6 +712,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/calendrier": "*",
     "GET api/lms/classes/etablissement": [
         "coordinateur",
         "coordinator",
@@ -1318,6 +1335,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/calendrier": "*",
     "GET api/v1/lms/classes/etablissement": [
         "coordinateur",
         "coordinator",
@@ -2285,6 +2303,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/lms/calendrier": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/lms/codes-emargement": [
         "enseignant",
         "teacher",
@@ -3048,6 +3074,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/v1/lms/calendrier": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/lms/codes-emargement": [
         "enseignant",
         "teacher",
@@ -3516,6 +3550,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/lms/calendrier/{evenementId}": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/lms/classes/{classe}/appreciations": [
         "enseignant",
         "teacher",
@@ -3743,6 +3785,14 @@
     "PUT api/v1/lms/bulletins/modele": [
         "enseignant",
         "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PUT api/v1/lms/calendrier/{evenementId}": [
         "coordinateur",
         "coordinator",
         "admin",

@@ -122,6 +122,8 @@ final class ParcoursEcoleKlassciTest extends TestCase
         $lecon = $this->leconDuProf($this->compte('prof.demo'));
 
         $this->gestes($prof, ['activate-visio', 'start-visio']);
+        // #1881 : l'activation par la vraie route range l'identité d'ENSEIGNANT du professeur, pas son compte.
+        self::assertSame(self::IDENTITE_ENSEIGNANT, (int) Seance::query()->where('klassci_seance_id', self::SEANCE)->value('klassci_enseignant_id'));
         // L'écran recueille le consentement de l'enseignant à la captation AVANT d'enregistrer.
         $consentement = $this->avecLeJeton($prof)->postJson('/api/lms/visio/consent', ['captation' => true, 'diffusion' => true, 'reutilisation' => true]);
         self::assertTrue($consentement->isSuccessful(), $this->diagnostic('visio/consent', $consentement));

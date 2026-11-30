@@ -8,6 +8,7 @@ use App\Enums\ClasseEtudiantStatut;
 use App\Exceptions\BusinessException;
 use App\Models\Classe;
 use App\Models\User;
+use App\Services\Catalogue\ClasseArchivee;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\UniqueConstraintViolationException;
 
@@ -76,6 +77,15 @@ final class StudentEnrolmentService
             return StudentEnrolment::refusee(
                 'classe_inconnue',
                 sprintf('Aucune classe ne porte le code « %s » dans cet établissement.', $code),
+            );
+        }
+
+        // #1652 : une classe archivée ne reçoit plus personne, l'import compris. Refusée
+        // ligne à ligne, nommément, comme une classe inconnue : jamais en silence.
+        if ($classe->estArchivee()) {
+            return StudentEnrolment::refusee(
+                'classe_archivee',
+                sprintf('La classe « %s » est archivée : elle ne reçoit plus d\'inscription.', $code),
             );
         }
 
@@ -167,19 +177,32 @@ final class StudentEnrolmentService
      * s'écrit sous le verrou de la ligne de la classe : deux codes envoyés
      * ensemble ne dépassent pas la capacité ({@see Classe::isComplete()}).
      *
-     * @throws BusinessException 409 si une adhésion non active existe, ou si la
-     *                           classe est complète (`class_full`)
+     * ## Une classe archivée ne reçoit plus personne (#1652)
+     *
+     * Lu sur la ligne VERROUILLÉE, avant l'adhésion existante : un archivage concurrent ne
+     * laisse rien passer, et même un membre déjà actif reçoit le refus (aucune écriture
+     * n'aurait lieu, mais « déjà inscrit » laisserait croire la classe ouverte).
+     *
+     * @throws BusinessException 409 si une adhésion non active existe (`enrolment_pending` quand elle attend la
+     *                           validation de l'école, #1658), si la classe est complète (`class_full`) ou
+     *                           archivée (`class_archived`)
      */
     public function rejoindre(User $etudiant, Classe $classe): Adhesion
     {
         $statut = $this->db->transaction(fn (): ?string => $this->entrer($etudiant, $classe));
 
         if ($statut === null) {
-            return Adhesion::Nouvelle;
+            // La ligne ÉCRITE décide, pas une relecture du réglage (qui a pu changer depuis).
+            return ReglageDeValidation::enAttente($classe, $etudiant->id) ? Adhesion::EnAttente : Adhesion::Nouvelle;
         }
 
         if ($statut === ClasseEtudiantStatut::Actif->value) {
             return Adhesion::DejaActive;
+        }
+
+        // #1658 : une adhésion en attente de l'école se dit telle, pas « inscription non active ».
+        if (ReglageDeValidation::enAttente($classe, $etudiant->id)) {
+            throw new BusinessException('Votre inscription attend la validation de votre établissement.', 409, reason: ReglageDeValidation::EN_ATTENTE);
         }
 
         throw new BusinessException(
@@ -214,11 +237,15 @@ final class StudentEnrolmentService
      * Sous le verrou de la classe : rend le statut d'une adhésion existante, ou
      * écrit l'adhésion nouvelle s'il reste une place et rend `null`.
      *
-     * @throws BusinessException 409 `class_full`
+     * @throws BusinessException 409 `class_full`, 409 `class_archived`
      */
     private function entrer(User $etudiant, Classe $classe): ?string
     {
-        Classe::query()->withoutGlobalScopes()->whereKey($classe->id)->lockForUpdate()->first();
+        $verrouillee = Classe::query()->withoutGlobalScopes()->whereKey($classe->id)->lockForUpdate()->first();
+
+        if ($verrouillee?->estArchivee() === true) {
+            throw ClasseArchivee::exception();
+        }
 
         $statut = $this->statutActuel($etudiant, $classe);
 
@@ -229,11 +256,11 @@ final class StudentEnrolmentService
         $this->exigerUnePlace($classe);
 
         try {
+            // #1658 : le réglage de l'école décide de la naissance (active et validée, ou inactive en attente).
             $classe->etudiants()->attach($etudiant->id, [
                 'institution_id' => $classe->institution_id,
-                'statut' => ClasseEtudiantStatut::Actif->value,
                 'date_inscription' => now()->toDateString(),
-            ]);
+            ] + ReglageDeValidation::naissance($classe));
 
             return null;
         } catch (UniqueConstraintViolationException) {

@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Casts\KlassciData;
 use App\Models\Concerns\InteractsWithRoles;
 use App\Models\Concerns\LienKlassciDuCompte;
+use App\Models\Concerns\RetireLesFichiersDeLEleve;
+use App\Models\Concerns\RetireLesTuteursSansEleve;
 use App\Models\Traits\BelongsToInstitution;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,13 +30,14 @@ use Laravel\Sanctum\HasApiTokens;
  * @property array<string, mixed> $klassci_data Cache display filtré par whitelist (#477) via le cast
  *                                              {@see KlassciData} — toujours lu comme array.
  * @property Carbon|null $last_klassci_sync Cast `datetime` (déclaré dans la méthode casts()).
+ * @property Carbon|null $last_login_at Dernière connexion réussie (#1704), écrite par `DerniereConnexion` seule.
  * @property Carbon|null $deleted_at Soft delete (#566) — suppression LOGIQUE :
  *                                   dossier académique préservé, restauré à la re-sync KLASSCI.
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use BelongsToInstitution, HasApiTokens, HasFactory, InteractsWithRoles, LienKlassciDuCompte, Notifiable, SoftDeletes;
+    use BelongsToInstitution, HasApiTokens, HasFactory, InteractsWithRoles, LienKlassciDuCompte, Notifiable, RetireLesFichiersDeLEleve, RetireLesTuteursSansEleve, SoftDeletes;
 
     protected $fillable = [
         'klassci_id', 'name', 'email', 'phone', 'password',
@@ -59,6 +62,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'last_klassci_sync' => 'datetime',
+            'last_login_at' => 'datetime',
             'klassci_token_encrypted' => 'encrypted',
             'klassci_data' => KlassciData::class,
         ];

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Evaluation\Student;
 
+use App\Exceptions\KlassciUnavailableException;
 use App\Models\Evaluation;
 use App\Models\EvaluationQuestion;
 use App\Models\EvaluationSubmission;
@@ -76,9 +77,20 @@ final class CorrigesEtCopiesExposesTest extends TestCase
      * KLASSCI rend la classe de l'élève, et aucune évaluation distante : la
      * liste se construit alors à partir des seules évaluations LMS.
      */
-    private function fakeKlassci(): void
+    /** @param  bool  $catalogueEnPanne  le catalogue KLASSCI (classes, matières) injoignable (#1609) */
+    private function fakeKlassci(bool $catalogueEnPanne = false): void
     {
-        $this->mock(KlassciProxyService::class, function (MockInterface $mock): void {
+        $this->mock(KlassciProxyService::class, function (MockInterface $mock) use ($catalogueEnPanne): void {
+            // #1609 : le détail passe par l'enrichissement, qui lit le catalogue KLASSCI. Non
+            // déclaré, l'appel levait une BadMethodCallException de Mockery, qu'avalait l'ancien
+            // repli en réponse brute ; il remonte désormais. Catalogue vide : la valeur neutre.
+            if ($catalogueEnPanne) {
+                $mock->shouldReceive('getClasses')->andThrow(KlassciUnavailableException::upstreamFailure(503));
+                $mock->shouldReceive('getMatieres')->andThrow(KlassciUnavailableException::upstreamFailure(503));
+            } else {
+                $mock->shouldReceive('getClasses')->andReturn(['data' => []]);
+                $mock->shouldReceive('getMatieres')->andReturn(['data' => []]);
+            }
             $mock->shouldReceive('requestWithUserToken')
                 ->andReturnUsing(static function (string $token, string $endpoint) {
                     if ($endpoint === 'me/dashboard') {
@@ -90,9 +102,10 @@ final class CorrigesEtCopiesExposesTest extends TestCase
         });
     }
 
-    private function evaluationAvecCorrige(): Evaluation
+    /** @param  array<string, mixed>  $attributs */
+    private function evaluationAvecCorrige(array $attributs = []): Evaluation
     {
-        $evaluation = Evaluation::factory()->create([
+        $evaluation = Evaluation::factory()->create($attributs + [
             'institution_id' => $this->ecole->id,
             'klassci_classe_id' => self::CLASSE_KLASSCI,
             'is_published' => true,
@@ -255,6 +268,24 @@ final class CorrigesEtCopiesExposesTest extends TestCase
         );
     }
 
+    /**
+     * #1609, verrou de sécurité : KLASSCI en panne, l'écran de passage ne reçoit pas davantage le
+     * corrigé. Le repli rendait l'évaluation brute (`toArray()`), aujourd'hui la présentation sans
+     * catalogue : les deux partent du même `toArray()`, où le corrigé est caché par le modèle
+     * (`EvaluationQuestion::$hidden`) et ne se révèle qu'au public autorisé (`findOne`).
+     */
+    public function test_klassci_en_panne_l_ecran_de_passage_ne_recoit_pas_le_corrige(): void
+    {
+        $evaluation = $this->evaluationAvecCorrige();
+        $this->fakeKlassci(catalogueEnPanne: true);
+
+        $reponse = $this->asTenant($this->eleve)->getJson("/api/evaluations/{$evaluation->id}");
+
+        $reponse->assertStatus(200);
+        self::assertStringNotContainsString('LA-REPONSE-SECRETE', $reponse->getContent() ?: '');
+        self::assertStringNotContainsString('correct_answers', $reponse->getContent() ?: '');
+    }
+
     public function test_l_enseignant_recoit_le_corrige_pour_editer_ses_questions(): void
     {
         // Contraste indispensable, et garde-fou contre une perte de données :
@@ -279,12 +310,15 @@ final class CorrigesEtCopiesExposesTest extends TestCase
         );
     }
 
-    public function test_l_eleve_voit_le_corrige_de_sa_copie_une_fois_le_delai_ecoule(): void
+    public function test_l_eleve_voit_le_corrige_de_sa_copie_une_fois_l_evaluation_fermee(): void
     {
-        // Le refus symétrique. Carbon 3 rend un écart SIGNÉ : la comparaison
-        // `now()->diffInDays($soumisLe) >= 7` ne pouvait jamais être vraie, et
-        // l'élève n'a donc jamais vu sa correction.
-        $evaluation = $this->evaluationAvecCorrige();
+        // Le refus symétrique (#883 : l'élève ne voyait jamais sa correction).
+        // Depuis #1699 : notes publiées, et l'évaluation fermée pour tous. KLASSCI
+        // ne programme ici aucune fenêtre : la fin de la ligne fait foi.
+        $evaluation = $this->evaluationAvecCorrige([
+            'show_results' => true, 'date_evaluation' => now()->subDays(30), 'duree_minutes' => 60, 'deadline_at' => null,
+        ]);
+        $this->fakeKlassci();
         EvaluationSubmission::create([
             'evaluation_id' => $evaluation->id,
             'klassci_etudiant_id' => $this->eleve->klassci_id,
@@ -307,11 +341,15 @@ final class CorrigesEtCopiesExposesTest extends TestCase
         );
     }
 
-    public function test_l_eleve_ne_voit_pas_le_corrige_avant_le_delai(): void
+    public function test_l_eleve_ne_voit_pas_le_corrige_avant_la_fermeture(): void
     {
         // Contraste indispensable : sans lui, une correction toujours visible
-        // passerait le test precedent sans remplir son office.
-        $evaluation = $this->evaluationAvecCorrige();
+        // passerait le test precedent sans remplir son office. Notes publiées,
+        // mais des camarades composent encore.
+        $evaluation = $this->evaluationAvecCorrige([
+            'show_results' => true, 'date_evaluation' => now()->subMinutes(30), 'duree_minutes' => 60, 'deadline_at' => null,
+        ]);
+        $this->fakeKlassci();
         EvaluationSubmission::create([
             'evaluation_id' => $evaluation->id,
             'klassci_etudiant_id' => $this->eleve->klassci_id,
@@ -319,7 +357,7 @@ final class CorrigesEtCopiesExposesTest extends TestCase
             'attempt' => 1,
             'status' => 'corrige',
             'answers' => [],
-            'submitted_at' => now()->subDay(),
+            'submitted_at' => now()->subMinutes(10),
             'institution_id' => $this->ecole->id,
         ]);
         Sanctum::actingAs($this->eleve);

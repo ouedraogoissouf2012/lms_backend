@@ -4,10 +4,24 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Services\Attendances\Appel\KlassciSaisieDeLAppel;
+use App\Services\Attendances\Appel\LocalSaisieDeLAppel;
+use App\Services\Attendances\Appel\SaisieDeLAppel;
+use App\Services\Attendances\Emargement\EmargementParCode;
+use App\Services\Attendances\Emargement\KlassciEmargementParCode;
+use App\Services\Attendances\Emargement\LocalEmargementParCode;
+use App\Services\Attendances\Heures\HeuresDeLEnseignant;
+use App\Services\Attendances\Heures\KlassciHeuresDeLEnseignant;
+use App\Services\Attendances\Heures\LocalHeuresDeLEnseignant;
+use App\Services\Attendances\Justification\JustificationDAbsence;
+use App\Services\Attendances\Justification\KlassciJustificationDAbsence;
+use App\Services\Attendances\Justification\LocalJustificationDAbsence;
 use App\Services\Attendances\KlassciSeanceSansLigneLocale;
 use App\Services\Attendances\LocalSeanceSansLigneLocale;
 use App\Services\Attendances\SeanceSansLigneLocale;
-use App\Services\Catalogue\CatalogueAuthority;
+use App\Services\Attendances\Suivi\KlassciSuiviDesPresences;
+use App\Services\Attendances\Suivi\LocalSuiviDesPresences;
+use App\Services\Attendances\Suivi\SuiviDesPresences;
 use App\Services\Catalogue\InstitutionStructureReader;
 use App\Services\Catalogue\KlassciInstitutionStructureReader;
 use App\Services\Catalogue\LocalInstitutionStructureReader;
@@ -33,6 +47,9 @@ use App\Services\Dashboard\TeacherDashboardReader;
 use App\Services\Enseignant\InstitutionTeachersReader;
 use App\Services\Enseignant\KlassciInstitutionTeachersReader;
 use App\Services\Enseignant\LocalInstitutionTeachersReader;
+use App\Services\Enseignant\Profil\KlassciProfilEnseignant;
+use App\Services\Enseignant\Profil\LocalProfilEnseignant;
+use App\Services\Enseignant\Profil\ProfilEnseignantSource;
 use App\Services\Evaluation\Programming\KlassciProgrammationDesEvaluations;
 use App\Services\Evaluation\Programming\LocalProgrammationDesEvaluations;
 use App\Services\Evaluation\Programming\ProgrammationDesEvaluationsReader;
@@ -53,14 +70,14 @@ use App\Services\SeanceDetailQueryService;
 use App\Services\Seances\CreationDeSeance;
 use App\Services\Seances\KlassciCreationDeSeance;
 use App\Services\Seances\KlassciModificationDeSeance;
-use App\Services\Seances\KlassciSeanceDesignee;
+use App\Services\Seances\KlassciSeanceDesigneeStricte;
 use App\Services\Seances\LocalModificationDeSeance;
 use App\Services\Seances\LocalSeanceCreator;
 use App\Services\Seances\LocalSeanceDesignee;
 use App\Services\Seances\LocalSeanceDetailReader;
 use App\Services\Seances\LocalSeancesListReader;
 use App\Services\Seances\ModificationDeSeance;
-use App\Services\Seances\SeanceDesignee;
+use App\Services\Seances\SeanceDesigneeStrictement;
 use App\Services\Seances\SeanceDetailReader;
 use App\Services\Seances\SeancesListReader;
 use App\Services\SeancesListQueryService;
@@ -108,6 +125,8 @@ final class CatalogueServiceProvider extends ServiceProvider
         // Lot 3c : les matières et la structure de l'établissement.
         InstitutionMatieresReader::class => [KlassciInstitutionMatieresReader::class, LocalInstitutionMatieresReader::class],
         InstitutionStructureReader::class => [KlassciInstitutionStructureReader::class, LocalInstitutionStructureReader::class],
+        // #1666 : le profil d'un enseignant ; une école KLASSCI le tient dans KLASSCI.
+        ProfilEnseignantSource::class => [KlassciProfilEnseignant::class, LocalProfilEnseignant::class],
         // Lot 3d : les séances de l'utilisateur, et son emploi du temps.
         SeancesListReader::class => [SeancesListQueryService::class, LocalSeancesListReader::class],
         // Lot 3b : les enseignants de l'établissement.
@@ -120,10 +139,21 @@ final class CatalogueServiceProvider extends ServiceProvider
         StudentDashboardReader::class => [KlassciStudentDashboardReader::class, LocalStudentDashboardReader::class],
         // Le détail d'une séance, sous la règle de la liste du lot 3d.
         SeanceDetailReader::class => [SeanceDetailQueryService::class, LocalSeanceDetailReader::class],
-        // La séance que désignent la suppression et la désactivation (#933).
-        SeanceDesignee::class => [KlassciSeanceDesignee::class, LocalSeanceDesignee::class],
+        // La séance que désignent la suppression, le masquage, les présences de la visio et la
+        // désactivation : strictement dans l'espace de l'école (#1154, #1566, ADR-1154-01).
+        SeanceDesigneeStrictement::class => [KlassciSeanceDesigneeStricte::class, LocalSeanceDesignee::class],
         // Modifier une séance : l'école autonome modifie, l'école KLASSCI refuse (#1121).
         ModificationDeSeance::class => [KlassciModificationDeSeance::class, LocalModificationDeSeance::class],
+        // #1649 : l'appel d'une séance ; une école KLASSCI le saisit dans KLASSCI.
+        SaisieDeLAppel::class => [KlassciSaisieDeLAppel::class, LocalSaisieDeLAppel::class],
+        // #1680 : l'émargement par code ; une école KLASSCI émarge dans KLASSCI.
+        EmargementParCode::class => [KlassciEmargementParCode::class, LocalEmargementParCode::class],
+        // #1681 : la justification des absences ; une école KLASSCI justifie dans KLASSCI.
+        JustificationDAbsence::class => [KlassciJustificationDAbsence::class, LocalJustificationDAbsence::class],
+        // #1682 : les heures des enseignants ; une école KLASSCI les tient dans KLASSCI.
+        HeuresDeLEnseignant::class => [KlassciHeuresDeLEnseignant::class, LocalHeuresDeLEnseignant::class],
+        // #1683 : le suivi des présences ; une école KLASSCI tient ses présences dans KLASSCI.
+        SuiviDesPresences::class => [KlassciSuiviDesPresences::class, LocalSuiviDesPresences::class],
         // Créer une séance : l'école autonome crée, l'école KLASSCI refuse (#1182).
         CreationDeSeance::class => [KlassciCreationDeSeance::class, LocalSeanceCreator::class],
         // Les présences d'une séance KLASSCI sans ligne locale (#1098).
@@ -136,21 +166,16 @@ final class CatalogueServiceProvider extends ServiceProvider
      * La closure est évaluée À LA RÉSOLUTION, donc après `ResolveInstitution`.
      * Un singleton capturerait le premier tenant résolu et le rejouerait pour
      * tous les suivants : sous Octane comme en suite PHPUnit, le conteneur
-     * survit entre requêtes, et une fuite de singleton ici laisserait un
-     * établissement KLASSCI écrire un catalogue local — pas un défaut de
-     * performance, une fuite entre établissements (épique #697, art. 3).
+     * survit entre requêtes, et une source figée servirait l'école d'une autre
+     * (épique #697, art. 3). Le contrôleur reçoit la source par sa MÉTHODE, pas par
+     * son constructeur : Laravel garde le contrôleur sur l'objet Route.
+     *
+     * Le DROIT d'écrire le catalogue local n'est plus lié ici (#1142) : il se lit
+     * par `RosterAuthorityFactory::catalogueForInstitution()`, au moment de l'appel
+     * (`PorteDuCatalogueLocal`, #1128).
      */
     public function register(): void
     {
-        $this->app->bind(
-            CatalogueAuthority::class,
-            static fn ($app) => $app->make(RosterAuthorityFactory::class)->catalogueForCurrentTenant(),
-        );
-
-        // Même règle pour les sources : `bind()`, résolu à chaque demande. Le
-        // contrôleur les reçoit par sa MÉTHODE, pas par son constructeur —
-        // Laravel garde le contrôleur sur l'objet Route, et une source reçue à
-        // la construction resterait celle de la première école servie.
         foreach (self::SOURCES as $port => [$klassci, $local]) {
             $this->app->bind(
                 $port,

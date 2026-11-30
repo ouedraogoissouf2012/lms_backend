@@ -317,24 +317,26 @@ final class EvaluationLearnerReachTest extends TestCase
 
     /**
      * L'élève passé dans une autre classe lit toujours SA copie, et le corrigé
-     * suit la même règle qu'avant (#883) : visible après le délai, masqué avant.
+     * suit la règle de son ouverture (#1699) : notes publiées, et jamais avant la
+     * fermeture de l'évaluation pour tous. KLASSCI ne programme ici aucune
+     * fenêtre : la fin de la ligne fait foi.
      */
-    public function test_sa_copie_d_une_classe_passee_reste_lisible_avec_le_corrige_selon_le_delai(): void
+    public function test_sa_copie_d_une_classe_passee_reste_lisible_avec_le_corrige_selon_la_fermeture(): void
     {
         $eleve = $this->eleveConnecte();
         $this->klassciRend(self::CLASSE);
-        $ancienne = $this->evaluation(self::AUTRE_CLASSE, ['status' => 'terminee']);
-        $recente = $this->evaluation(self::AUTRE_CLASSE, ['status' => 'terminee']);
-        $this->copieRendue($ancienne, $eleve, now()->subDays(8));
-        $this->copieRendue($recente, $eleve, now()->subDays(2));
+        $fermee = $this->evaluation(self::AUTRE_CLASSE, ['date_evaluation' => now()->subDays(8), 'duree_minutes' => 60, 'deadline_at' => null]);
+        $ouverte = $this->evaluation(self::AUTRE_CLASSE, ['date_evaluation' => now()->subMinutes(30), 'duree_minutes' => 60, 'deadline_at' => null]);
+        $this->copieRendue($fermee, $eleve, now()->subDays(8));
+        $this->copieRendue($ouverte, $eleve, now()->subMinutes(10));
 
-        $apresDelai = $this->asTenant($eleve)->getJson("/api/evaluations/{$ancienne->id}/my-submission")->assertOk();
-        $avantDelai = $this->asTenant($eleve)->getJson("/api/evaluations/{$recente->id}/my-submission")->assertOk();
+        $apresFermeture = $this->asTenant($eleve)->getJson("/api/evaluations/{$fermee->id}/my-submission")->assertOk();
+        $avantFermeture = $this->asTenant($eleve)->getJson("/api/evaluations/{$ouverte->id}/my-submission")->assertOk();
 
-        $apresDelai->assertJsonPath('data.correction_available', true);
-        self::assertStringContainsString('LA-REPONSE-SECRETE', (string) $apresDelai->getContent());
-        $avantDelai->assertJsonPath('data.correction_available', false);
-        self::assertStringNotContainsString('LA-REPONSE-SECRETE', (string) $avantDelai->getContent());
+        $apresFermeture->assertJsonPath('data.correction_available', true);
+        self::assertStringContainsString('LA-REPONSE-SECRETE', (string) $apresFermeture->getContent());
+        $avantFermeture->assertJsonPath('data.correction_available', false);
+        self::assertStringNotContainsString('LA-REPONSE-SECRETE', (string) $avantFermeture->getContent());
     }
 
     public function test_la_copie_d_un_camarade_reste_introuvable(): void
@@ -377,9 +379,9 @@ final class EvaluationLearnerReachTest extends TestCase
         $this->klassciRend(self::CLASSE);
 
         $attributs = ['role' => 'etudiant', 'klassci_id' => self::KLASSCI_ID, 'klassci_token' => 'jeton-intrus'];
-        // #1181 : sans établissement, une donnée héritée que la règle du modèle interdit.
+        // #801 : le seul compte sans établissement est le supradmin.
         $intrus = $cas === 'sans-etablissement'
-            ? User::factory()->sansEtablissement()->createQuietly($attributs)
+            ? User::factory()->create(['role' => 'supradmin', 'institution_id' => null] + $attributs)
             : User::factory()->create($attributs + ['institution_id' => Institution::factory()->create()->id]);
         $appel = function (string $url) use ($cas, $intrus): TestResponse {
             if ($cas === 'autre-ecole-jeton') {
@@ -401,25 +403,28 @@ final class EvaluationLearnerReachTest extends TestCase
 
     /**
      * Sans établissement, le filtre ne devient pas `institution_id IS NULL` : un
-     * compte sans établissement ne lit pas une copie ORPHELINE (sans
-     * établissement, sur une évaluation sans établissement) qui porte son
-     * identifiant KLASSCI. La porte des comptes sans école refuse d'abord (#984) ;
+     * compte sans établissement ne lit pas une copie qui porte son identifiant
+     * KLASSCI (avant #801, une copie ORPHELINE, sans établissement ; depuis, une
+     * copie d'école, la seule forme possible). La porte des comptes sans école refuse d'abord (#984) ;
      * le `1 = 0` (ADR-792-01) reste la défense en profondeur, éprouvée en
      * unitaire par EvaluationSubmissionOwnedByTest.
      */
     public function test_sans_etablissement_une_copie_orpheline_reste_introuvable(): void
     {
         $this->disableKlassciMiddleware();
+        // #801 : une évaluation ou une copie sans établissement n'existe plus. Elles
+        // sont portées par une école ; le compte, lui, n'en a aucune, et ne lit rien.
+        $ecole = Institution::factory()->create();
         $orpheline = Evaluation::factory()->create([
-            'institution_id' => null, 'klassci_classe_id' => self::CLASSE, 'status' => 'terminee', 'is_published' => true,
+            'institution_id' => $ecole->id, 'klassci_classe_id' => self::CLASSE, 'status' => 'terminee', 'is_published' => true,
         ]);
         EvaluationSubmission::create([
             'evaluation_id' => $orpheline->id, 'klassci_etudiant_id' => self::KLASSCI_ID, 'attempt' => 1,
-            'status' => 'soumis', 'submitted_at' => now()->subDays(8), 'institution_id' => null,
+            'status' => 'soumis', 'submitted_at' => now()->subDays(8), 'institution_id' => $ecole->id,
         ]);
-        // #1181 : une donnée héritée que la règle du modèle interdit désormais.
-        $sansEtablissement = User::factory()->sansEtablissement()->createQuietly([
-            'institution_id' => null, 'role' => 'etudiant', 'klassci_id' => self::KLASSCI_ID, 'klassci_token' => 'jeton',
+        // #801 : le seul compte sans établissement est le supradmin.
+        $sansEtablissement = User::factory()->create([
+            'institution_id' => null, 'role' => 'supradmin', 'klassci_id' => self::KLASSCI_ID, 'klassci_token' => 'jeton',
         ]);
         $this->klassciRend(self::CLASSE);
         Sanctum::actingAs($sansEtablissement);
@@ -645,9 +650,9 @@ final class EvaluationLearnerReachTest extends TestCase
     {
         $attributs = ['role' => 'etudiant', 'klassci_id' => self::KLASSCI_ID, 'klassci_token' => 'jeton-homonyme'];
 
-        // #1181 : sans établissement, une donnée héritée que la règle du modèle interdit.
+        // #801 : le seul compte sans établissement est le supradmin.
         return $sansEtablissement
-            ? User::factory()->sansEtablissement()->createQuietly($attributs)
+            ? User::factory()->create(['role' => 'supradmin', 'institution_id' => null] + $attributs)
             : User::factory()->create($attributs + ['institution_id' => Institution::factory()->create()->id]);
     }
 

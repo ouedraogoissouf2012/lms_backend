@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Presenters;
 
 use App\Enums\Role;
+use App\Exceptions\KlassciCompteRefuse;
 use App\Exceptions\KlassciRoleInconnuException;
 use App\Http\Middleware\EnsureSchoolMemberOrPlatformRoute;
 use App\Models\Institution;
 use App\Models\User;
+use App\Services\Auth\CapacitesDuCompte;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -22,13 +24,11 @@ use Illuminate\Http\JsonResponse;
  * `buildLocalLoginResponse`/`buildKlassciLoginResponse`/`invalidCredentialsResponse`
  * dans ce presenter ramène le controller sous le seuil §5.
  *
- * ## Trois identifiants du compte, chacun dans son espace (#1409)
+ * ## Les identifiants du compte, chacun dans son espace (#1409, #1536)
  *
- * `id` (local), `klassci_id` (numéro de COMPTE KLASSCI) et `klassci_enseignant_id`
- * (identité d'ENSEIGNANT KLASSCI, celle des listes d'enseignants et de l'enseignant
- * d'une évaluation, #873). Le front reconnaît « moi » dans une liste par l'id de SON
- * espace, sans repli croisé. Les trois réponses qui décrivent le compte (connexion
- * locale, connexion KLASSCI, `/auth/me`) les portent toutes, nuls s'ils manquent.
+ * Les trois réponses qui décrivent le compte (connexion locale, connexion KLASSCI,
+ * `/auth/me`) portent le même bloc, {@see IdentiteDuCompte} : `id`, `klassci_id`,
+ * `klassci_enseignant_id` et `id_dans_l_annuaire`, nuls s'ils manquent.
  *
  * ## Pattern Presenter (standard Laravel)
  *
@@ -50,30 +50,23 @@ class AuthResponsePresenter
      *
      * @param  Institution|null  $institution  L'école du compte, chargée par
      *                                         l'appelant : aucune I/O ici.
-     * @param  bool  $peutInscrireLocalement  Capacite resolue par l'appelant.
-     *                                        Le presentateur ne decide rien
-     *                                        (cf. docblock de classe).
-     * @param  bool  $peutGererCatalogueLocal  Idem, la capacite catalogue (#1184).
+     * @param  CapacitesDuCompte|null  $capacites  Resolues par l'appelant
+     *                                             (`LesCapacitesDuCompte`) : le
+     *                                             presentateur ne decide rien.
+     * @param  int|null  $idDansLAnnuaire  Résolu par l'appelant (`IdDansLAnnuaire`, #1536).
      */
     public function successfulLocal(
         User $user,
         string $sanctumToken,
         ?Institution $institution,
-        bool $peutInscrireLocalement = false,
-        bool $peutGererCatalogueLocal = false,
+        ?CapacitesDuCompte $capacites = null,
+        ?int $idDansLAnnuaire = null,
     ): JsonResponse {
         return response()->json([
             'success' => true,
             'message' => 'Connexion réussie',
             'data' => [
-                'user' => [
-                    'id' => $user->id,
-                    'klassci_id' => $user->klassci_id,
-                    'klassci_enseignant_id' => $user->klassci_enseignant_id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                    'role' => $user->role,
-                ],
+                'user' => IdentiteDuCompte::de($user, $idDansLAnnuaire),
                 'token' => $sanctumToken,
                 'token_type' => 'Bearer',
             ],
@@ -82,13 +75,10 @@ class AuthResponsePresenter
                 'is_supradmin' => $user->asRoleEnum() === Role::Supradmin,
                 'institution' => $institution?->slug,
                 'institution_name' => $institution?->name,
-                // Une CAPACITE, jamais le mode : le client demande ce qu'il a
+                // Des CAPACITES, jamais le mode : le client demande ce qu'il a
                 // le droit de faire, il n'a pas a connaitre la nature de
-                // l'etablissement (#805).
-                'peut_inscrire_localement' => $peutInscrireLocalement,
-                // #1184 : la capacite CATALOGUE (classes, matieres, sessions de
-                // formation), distincte de l'inscription des apprenants.
-                'peut_gerer_catalogue_local' => $peutGererCatalogueLocal,
+                // l'etablissement (#805, #1184, #1683).
+                ...($capacites ?? CapacitesDuCompte::aucune())->versMeta(),
             ],
         ]);
     }
@@ -99,6 +89,7 @@ class AuthResponsePresenter
      * @param  array<string, mixed>  $klassciUser  Payload `data.user` de KLASSCI
      * @param  array<string, mixed>  $klassciMeta  Payload `meta` de KLASSCI
      * @param  array{code: string, api_base_url: string}  $tenant
+     * @param  int|null  $idDansLAnnuaire  Résolu par l'appelant (`IdDansLAnnuaire`, #1536).
      */
     public function successfulKlassci(
         User $localUser,
@@ -106,8 +97,8 @@ class AuthResponsePresenter
         array $klassciUser,
         array $klassciMeta,
         array $tenant,
-        bool $peutInscrireLocalement = false,
-        bool $peutGererCatalogueLocal = false,
+        ?CapacitesDuCompte $capacites = null,
+        ?int $idDansLAnnuaire = null,
     ): JsonResponse {
         $adminData = is_array($klassciUser['admin_data'] ?? null) ? $klassciUser['admin_data'] : null;
         $institutionName = is_string($adminData['etablissement'] ?? null)
@@ -118,13 +109,7 @@ class AuthResponsePresenter
             'success' => true,
             'message' => 'Connexion réussie',
             'data' => [
-                'user' => [
-                    'id' => $localUser->id,
-                    'klassci_id' => $localUser->klassci_id,
-                    'klassci_enseignant_id' => $localUser->klassci_enseignant_id,
-                    'name' => $localUser->name,
-                    'email' => $localUser->email,
-                    'role' => $localUser->role,
+                'user' => IdentiteDuCompte::de($localUser, $idDansLAnnuaire) + [
                     'role_display_name' => $klassciUser['role_display_name'] ?? '',
                     'avatar' => $klassciUser['avatar'] ?? null,
                     // #504 : `is_admin` / `permissions` / `admin_data` BRUTS retirés de la
@@ -144,8 +129,7 @@ class AuthResponsePresenter
                 'institution' => $tenant['code'],
                 'institution_name' => $institutionName,
                 'annee_universitaire_courante' => $klassciMeta['annee_universitaire_courante'] ?? null,
-                'peut_inscrire_localement' => $peutInscrireLocalement,
-                'peut_gerer_catalogue_local' => $peutGererCatalogueLocal,
+                ...($capacites ?? CapacitesDuCompte::aucune())->versMeta(),
             ],
         ]);
     }
@@ -156,6 +140,19 @@ class AuthResponsePresenter
             'success' => false,
             'message' => 'Identifiants incorrects',
         ], 401);
+    }
+
+    /**
+     * #1739 — KLASSCI refuse le compte (non réinscrit, inactif) : 403 motivé, avec le message de
+     * KLASSCI déjà nettoyé par {@see KlassciCompteRefuse}.
+     */
+    public function compteRefuse(string $message): JsonResponse
+    {
+        return response()->json([
+            'success' => false,
+            'message' => $message,
+            'reason' => KlassciCompteRefuse::REASON,
+        ], 403);
     }
 
     public function loginError(): JsonResponse
@@ -222,20 +219,13 @@ class AuthResponsePresenter
 
     /**
      * @param  array<string, mixed>  $klassciData
+     * @param  int|null  $idDansLAnnuaire  Résolu par l'appelant (`IdDansLAnnuaire`, #1536).
      */
-    public function profile(User $user, array $klassciData): JsonResponse
+    public function profile(User $user, array $klassciData, ?int $idDansLAnnuaire = null): JsonResponse
     {
         return response()->json([
             'success' => true,
-            'data' => [
-                'id' => $user->id,
-                'klassci_id' => $user->klassci_id,
-                'klassci_enseignant_id' => $user->klassci_enseignant_id,
-                'name' => $user->name,
-                'email' => $user->email,
-                'role' => $user->role,
-                'klassci_data' => $klassciData,
-            ],
+            'data' => IdentiteDuCompte::de($user, $idDansLAnnuaire) + ['klassci_data' => $klassciData],
         ]);
     }
 

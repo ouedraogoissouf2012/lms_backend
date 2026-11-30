@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Catalogue;
 
 use App\Exceptions\BusinessException;
+use App\Exceptions\CodeDeClasseDejaEmploye;
 use App\Models\Classe;
 use Illuminate\Validation\ValidationException;
 
@@ -38,6 +39,7 @@ final class LocalClasseCreator
     public function __construct(
         private readonly PorteDuCatalogueLocal $porte,
         private readonly RattachementDeClasse $rattachement,
+        private readonly RattachementALaStructure $structure,
     ) {}
 
     /**
@@ -49,15 +51,19 @@ final class LocalClasseCreator
      * @throws BusinessException si l'établissement ne tient pas son catalogue,
      *                           ou si aucun tenant n'est résolu.
      * @throws ValidationException 422 sur `training_session_id`.
+     * @throws CodeDeClasseDejaEmploye 422 sur `code`, déjà employé dans l'établissement (#1521).
      */
     public function creer(array $donnees): Classe
     {
         $institution = $this->porte->etablissement();
         $periode = $this->rattachement->periodeQuiRecoit($institution, $donnees['training_session_id'] ?? null);
+        $structure = $this->structure->colonnes($institution, $donnees);
 
-        return Classe::create([
+        // #1521 : la base tranche l'unique `(institution_id, code)`, sans SELECT préalable ; sa
+        // violation, et elle SEULE, devient une saisie invalide (`CodeDeClasse`, partagé avec #1652).
+        return CodeDeClasse::ecrire(fn (): Classe => Classe::create($structure + [
             'libelle' => $donnees['libelle'],
-            'code' => $this->codeNormalise($donnees['code'] ?? null),
+            'code' => CodeDeClasse::normalise($donnees['code'] ?? null),
             'description' => $donnees['description'] ?? null,
             'effectif' => $donnees['effectif'] ?? 0,
             'institution_id' => $institution,
@@ -65,13 +71,6 @@ final class LocalClasseCreator
             // JAMAIS d'identifiant KLASSCI : une classe locale n'en a pas, et lui
             // en inventer un la rendrait indiscernable d'une classe miroitée.
             'klassci_id' => null,
-        ]);
-    }
-
-    private function codeNormalise(?string $code): ?string
-    {
-        $propre = trim((string) $code);
-
-        return $propre === '' ? null : $propre;
+        ]));
     }
 }

@@ -29,13 +29,19 @@ final class ClasseEtudiantStatutSansLitteralTest extends TestCase
     private const ENUMERATIONS = [
         'app/Enums/ClasseEtudiantStatut.php',
         'app/Enums/EtatCodeInscription.php',
+        // #1657 : le statut du DOSSIER d'un élève, qui a son propre `actif`.
+        'app/Enums/StatutDuDossierEleve.php',
     ];
 
     /** Fichier => nombre exact de littéraux, tous dans une charge KLASSCI. */
     private const CHARGES_KLASSCI = [
         'app/Services/Classe/ClasseDetailsQueryService.php' => 1,
         'app/Services/Classe/ClasseEtudiantsQueryService.php' => 1,
-        'app/Services/Seances/SeanceVisioEnricher.php' => 2,
+        // Le filtre de la réponse KLASSCI.
+        'app/Services/Seances/SeanceVisioEnricher.php' => 1,
+        // Le repli local reconstruit une ligne à la forme KLASSCI ; extrait de
+        // SeanceVisioEnricher par #1455, avec son littéral.
+        'app/Services/Seances/ParticipantsDuMiroirLocal.php' => 1,
     ];
 
     private const LITTERAL = '/[\'"]actif[\'"]/';

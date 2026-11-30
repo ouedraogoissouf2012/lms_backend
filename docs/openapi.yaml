@@ -5127,6 +5127,163 @@ components:
               type: string
               nullable: true
 
+    ReglesDePassage:
+      type: object
+      additionalProperties: false
+      required:
+        - moyenne_passage
+        - moyenne_rattrapage
+        - max_matieres_rattrapage
+        - redoublement_autorise
+        - max_redoublements
+      properties:
+        moyenne_passage:
+          type: number
+        moyenne_rattrapage:
+          type: number
+        max_matieres_rattrapage:
+          type: integer
+        redoublement_autorise:
+          type: boolean
+        max_redoublements:
+          type: integer
+
+    ReglesDePassageSaisie:
+      type: object
+      additionalProperties: false
+      properties:
+        moyenne_passage:
+          type: number
+          minimum: 0
+          maximum: 20
+          nullable: true
+        moyenne_rattrapage:
+          type: number
+          minimum: 0
+          maximum: 20
+          nullable: true
+        max_matieres_rattrapage:
+          type: integer
+          minimum: 0
+          maximum: 20
+          nullable: true
+        redoublement_autorise:
+          type: boolean
+          nullable: true
+        max_redoublements:
+          type: integer
+          minimum: 0
+          maximum: 10
+          nullable: true
+
+    ReglesDUneClasse:
+      type: object
+      additionalProperties: false
+      required:
+        - effective
+        - surcharge
+      properties:
+        effective:
+          $ref: '#/components/schemas/ReglesDePassage'
+        surcharge:
+          type: object
+          nullable: true
+          additionalProperties: false
+          properties:
+            moyenne_passage:
+              type: number
+              nullable: true
+            moyenne_rattrapage:
+              type: number
+              nullable: true
+            max_matieres_rattrapage:
+              type: integer
+              nullable: true
+            redoublement_autorise:
+              type: boolean
+              nullable: true
+            max_redoublements:
+              type: integer
+              nullable: true
+
+    LigneDePassage:
+      type: object
+      additionalProperties: false
+      required:
+        - eleve_id
+        - nom
+        - moyenne_generale
+        - matieres_sous_le_seuil
+        - redoublements_precedents
+        - proposition
+        - decision
+      properties:
+        eleve_id:
+          type: integer
+        nom:
+          type: string
+        moyenne_generale:
+          type: number
+          nullable: true
+        matieres_sous_le_seuil:
+          type: integer
+        redoublements_precedents:
+          type: integer
+        proposition:
+          type: string
+          nullable: true
+          enum: [passe, rattrapage, redouble, exclu, null]
+        decision:
+          type: string
+          nullable: true
+          enum: [passe, rattrapage, redouble, exclu, null]
+        motif:
+          type: string
+          nullable: true
+        decide_le:
+          type: string
+          nullable: true
+
+    PassagesDUneClasse:
+      type: object
+      additionalProperties: false
+      required:
+        - classe
+        - periode
+        - regles
+        - eleves
+        - compteurs
+      properties:
+        classe:
+          type: object
+          required:
+            - id
+            - libelle
+          properties:
+            id:
+              type: integer
+            libelle:
+              type: string
+        periode:
+          type: object
+          properties:
+            du:
+              type: string
+              nullable: true
+            au:
+              type: string
+              nullable: true
+        regles:
+          $ref: '#/components/schemas/ReglesDePassage'
+        eleves:
+          type: array
+          items:
+            $ref: '#/components/schemas/LigneDePassage'
+        compteurs:
+          type: object
+          additionalProperties:
+            type: integer
+
     ValidationFailed:
       type: object
       properties:
@@ -5831,6 +5988,24 @@ components:
         auteur_id:
           type: integer
           nullable: true
+    DispenseDUnEleve:
+      type: object
+      description: "#1698 : l etat de la dispense d un eleve pour une evaluation."
+      required: [evaluation_id, compte_id, klassci_etudiant_id, dispense, motif]
+      properties:
+        evaluation_id:
+          type: integer
+        compte_id:
+          type: integer
+          nullable: true
+        klassci_etudiant_id:
+          type: integer
+          nullable: true
+        dispense:
+          type: boolean
+        motif:
+          type: string
+          nullable: true
     BilanDeClasse:
       type: object
       description: "#1676 : moyennes, rangs et reussite d une classe. L eleve ne recoit que `eleves` (sa ligne), sans `statistiques` ni `couverture`."
@@ -5938,7 +6113,7 @@ components:
                   type: integer
               cellules:
                 type: array
-                description: "#1698 : le carnet de notes. Une case par evaluation, dans l ordre de `evaluations`. Seule une case `rendu` porte une note et compte dans les moyennes : `a_corriger` (remise, correction manuelle attendue), `en_retard` (remise refusee apres l echeance, copie verrouillee), `manquant` (rien de remis)."
+                description: "#1698 : le carnet de notes. Une case par evaluation, dans l ordre de `evaluations`. Seule une case `rendu` porte une note et compte dans les moyennes : `a_corriger` (remise, correction manuelle attendue), `en_retard` (remise refusee apres l echeance, copie verrouillee), `manquant` (rien de remis), `dispense` (eleve dispense : sa note ne compte nulle part, et l evaluation n est pas une note manquante)."
                 items:
                   type: object
                   required: [evaluation_id, etat, note]
@@ -5947,7 +6122,7 @@ components:
                       type: integer
                     etat:
                       type: string
-                      enum: [rendu, a_corriger, en_retard, manquant]
+                      enum: [rendu, a_corriger, en_retard, manquant, dispense]
                     note:
                       type: number
                       nullable: true
@@ -12604,6 +12779,371 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /regles-de-passage:
+    get:
+      tags:
+        - Reinscription
+      operationId: lireLesReglesDePassage
+      summary: "Les regles de passage de l ecole"
+      description: "#1663. La moyenne de passage est settings.seuil_reussite, la seule source."
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Les regles"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReglesDePassage'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI (`reason: catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Reinscription
+      operationId: ecrireLesReglesDePassage
+      summary: "Regler le passage pour l ecole"
+      description: "#1663. Champs facultatifs ; moyenne_passage ecrit settings.seuil_reussite."
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglesDePassageSaisie'
+      responses:
+        '200':
+          description: "Les regles a jour"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReglesDePassage'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI (`reason: catalogue_managed_by_klassci`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Champ invalide ; ou moyenne de rattrapage au-dessus de la moyenne de passage."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /classes/{classe}/regles-de-passage:
+    get:
+      tags:
+        - Reinscription
+      operationId: lireLesReglesDUneClasse
+      summary: "Les regles d une classe"
+      description: "#1663. La regle effective, et la surcharge de la classe (null sans surcharge)."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Effective et surcharge"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReglesDUneClasse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI, ou classe MIROIR de l ecole (venue de KLASSCI) : `reason: catalogue_managed_by_klassci`, un refus motive, pas le 404 d une classe inconnue. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Classe locale introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Reinscription
+      operationId: surchargerLesReglesDUneClasse
+      summary: "Surcharger les regles d une classe"
+      description: "#1663. Un champ null herite de l ecole."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglesDePassageSaisie'
+      responses:
+        '200':
+          description: "Effective et surcharge"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReglesDUneClasse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI, ou classe MIROIR de l ecole (venue de KLASSCI) : `reason: catalogue_managed_by_klassci`, un refus motive, pas le 404 d une classe inconnue. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Classe locale introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Champ invalide ; ou moyenne de rattrapage au-dessus de la moyenne de passage."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+        - Reinscription
+      operationId: retirerLaSurchargeDUneClasse
+      summary: "Retirer la surcharge d une classe"
+      description: "#1663. La classe suit de nouveau l ecole."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Effective, sans surcharge"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReglesDUneClasse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI, ou classe MIROIR de l ecole (venue de KLASSCI) : `reason: catalogue_managed_by_klassci`, un refus motive, pas le 404 d une classe inconnue. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Classe locale introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /classes/{classe}/passages:
+    get:
+      tags:
+        - Reinscription
+      operationId: lesPropositionsDePassage
+      summary: "Les propositions de passage d une classe"
+      description: "#1663. Une par eleve, sur le bilan de classe aux dates de sa periode ; null quand rien n est a moyenner."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Les propositions"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PassagesDUneClasse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI, ou classe MIROIR de l ecole (venue de KLASSCI) : `reason: catalogue_managed_by_klassci`, un refus motive, pas le 404 d une classe inconnue. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Classe locale introuvable dans l etablissement (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /classes/{classe}/passages/{eleve}:
+    put:
+      tags:
+        - Reinscription
+      operationId: corrigerUnePropositionDePassage
+      summary: "Corriger une proposition, avec un motif"
+      description: "#1663. Auditee. Un eleve hors de la classe : 404."
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: eleve
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - decision
+                - motif
+              properties:
+                decision:
+                  type: string
+                  enum: [passe, rattrapage, redouble, exclu]
+                motif:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: "La ligne de l eleve"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/LigneDePassage'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Hors de la gestion ; ou ecole KLASSCI, ou classe MIROIR de l ecole (venue de KLASSCI) : `reason: catalogue_managed_by_klassci`, un refus motive, pas le 404 d une classe inconnue. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '404':
+          description: "Classe ou eleve introuvable (meme corps qu un id absent)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageOnly'
+        '422':
+          description: "Decision inconnue, ou motif absent."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /inscriptions/reglage:
     put:
       tags:
@@ -15101,6 +15641,196 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /evaluations/{id}/dispenses:
+    put:
+      tags:
+        - Evaluations
+      operationId: dispenserUnEleve
+      summary: "Dispenser un eleve d une evaluation (#1698)"
+      description: |
+        L eleve dispense n a plus de note qui compte pour cette evaluation : ni dans
+        « Mes notes » (`/my-grades`), ni dans le bilan, le rang ou le carnet de la classe
+        (`/lms/classes/{classe}/resultats`, case `dispense`). Sa copie, s il en a une, reste
+        lisible. Idempotent : une seconde dispense remplace le motif.
+
+        L eleve est designe comme sur ses copies : `compte_id`, son compte local ; sinon
+        `klassci_etudiant_id`, pour un eleve du roster KLASSCI sans compte. Il doit etre de la
+        classe de l evaluation : inscriptions actives (ecole creee depuis le LMS) ou roster
+        KLASSCI lu avec le jeton de l auteur (ecole KLASSCI).
+
+        **Acces** : la regle de lecture des notes de l evaluation (celle de
+        `/evaluations/{id}/results-by-class`) : l admin et le coordinateur de l ecole,
+        l enseignant proprietaire de l evaluation.
+
+        Dans une ecole KLASSCI, la dispense n est pas poussee a KLASSCI.
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                compte_id:
+                  type: integer
+                  nullable: true
+                  description: "Le compte local de l eleve ; requis sans `klassci_etudiant_id`."
+                klassci_etudiant_id:
+                  type: integer
+                  nullable: true
+                  description: "L identite KLASSCI d un eleve du roster sans compte."
+                motif:
+                  type: string
+                  nullable: true
+                  maxLength: 255
+      responses:
+        '200':
+          description: "La dispense accordee."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DispenseDUnEleve'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          $ref: '#/components/responses/KlassciUnauthorized'
+        '403':
+          description: "Ni admin ni coordinateur de l ecole, ni enseignant proprietaire de l evaluation ; ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Evaluation introuvable dans l etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Ecole KLASSCI : ses notes sont tenues dans KLASSCI, la dispense n y est pas tenue par le LMS (`grades_managed_by_klassci`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Eleve non designe, eleve hors de la classe de l evaluation (`student_not_in_class`), ou evaluation sans classe dans l etablissement (`evaluation_without_class`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: "Roster KLASSCI indisponible (ecole KLASSCI)."
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: "Secondes a attendre avant de reessayer."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KlassciIndisponible'
+    delete:
+      tags:
+        - Evaluations
+      operationId: leverUneDispense
+      summary: "Lever la dispense d un eleve (#1698)"
+      description: |
+        La note de l eleve, s il en a une, compte de nouveau. Idempotent : lever une dispense
+        absente ne change rien. Meme designation de l eleve et meme acces que `PUT`.
+      security:
+        - sanctum: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: compte_id
+          in: query
+          required: false
+          description: "Le compte local de l eleve ; requis sans `klassci_etudiant_id`."
+          schema:
+            type: integer
+        - name: klassci_etudiant_id
+          in: query
+          required: false
+          description: "L identite KLASSCI d un eleve du roster sans compte."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "La dispense levee (`dispense: false`)."
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DispenseDUnEleve'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          $ref: '#/components/responses/KlassciUnauthorized'
+        '403':
+          description: "Ni admin ni coordinateur de l ecole, ni enseignant proprietaire de l evaluation ; ou etablissement desactive : celui du compte (refus de la resolution de l ecole, avant la route)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Evaluation introuvable dans l etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Ecole KLASSCI : ses notes sont tenues dans KLASSCI, la dispense n y est pas tenue par le LMS (`grades_managed_by_klassci`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Eleve non designe, eleve hors de la classe de l evaluation (`student_not_in_class`), ou evaluation sans classe dans l etablissement (`evaluation_without_class`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: "Roster KLASSCI indisponible (ecole KLASSCI)."
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: "Secondes a attendre avant de reessayer."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KlassciIndisponible'
 
   /classes:
     post:

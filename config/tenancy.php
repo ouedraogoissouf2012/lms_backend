@@ -53,6 +53,9 @@ return [
         'demandes_inscription',
         // #1661 : le catalogue des pièces à fournir (institution_id NOT NULL).
         'pieces_a_fournir',
+        // #1663 : règles et décisions de passage (institution_id NOT NULL).
+        'regles_de_passage',
+        'decisions_de_passage',
         'creneaux',
         // #1662 — les documents de scolarité émis ; table neuve, NOT NULL.
         'documents_emis',

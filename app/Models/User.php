@@ -9,8 +9,6 @@ use App\Models\Concerns\RetireLesFichiersDeLEleve;
 use App\Models\Concerns\RetireLesTuteursSansEleve;
 use App\Models\Traits\BelongsToInstitution;
 use Database\Factories\UserFactory;
-use Illuminate\Auth\Passwords\CanResetPassword;
-use Illuminate\Contracts\Auth\CanResetPassword as CanResetPasswordContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -36,10 +34,10 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $deleted_at Soft delete (#566) — suppression LOGIQUE :
  *                                   dossier académique préservé, restauré à la re-sync KLASSCI.
  */
-class User extends Authenticatable implements CanResetPasswordContract
+class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use BelongsToInstitution, CanResetPassword, HasApiTokens, HasFactory, InteractsWithRoles, LienKlassciDuCompte, Notifiable, RetireLesFichiersDeLEleve, RetireLesTuteursSansEleve, SoftDeletes;
+    use BelongsToInstitution, HasApiTokens, HasFactory, InteractsWithRoles, LienKlassciDuCompte, Notifiable, RetireLesFichiersDeLEleve, RetireLesTuteursSansEleve, SoftDeletes;
 
     protected $fillable = [
         'klassci_id', 'name', 'email', 'phone', 'password',

@@ -234,7 +234,10 @@ Erreurs journalisées : '.json_encode($erreurs, JSON_UNESCAPED_UNICODE);
         // #1629 : la connexion de l'enseignant a synchronisé sa matière KLASSCI dans son école.
         $matiere = Matiere::query()->withoutGlobalScopes()->where('institution_id', $this->ecole->id)->where('klassci_id', self::MATIERE)->first();
         self::assertNotNull($matiere, 'La connexion de l\'enseignant a synchronisé sa matière KLASSCI.');
-        $classe = Classe::factory()->create(['institution_id' => $this->ecole->id, 'klassci_id' => self::CLASSE]);
+        // #1233 : la connexion de l'élève donne à sa classe KLASSCI un miroir local (SyncUserClasses, file synchrone
+        // ici). La recréer violait l'unicité (klassci_id, école) : le cours se range dans la classe synchronisée.
+        $classe = Classe::query()->withoutGlobalScopes()->where('institution_id', $this->ecole->id)->where('klassci_id', self::CLASSE)->first();
+        self::assertNotNull($classe, 'La connexion de l\'élève a synchronisé sa classe KLASSCI.');
 
         return Lesson::factory()->create([
             'institution_id' => $this->ecole->id,

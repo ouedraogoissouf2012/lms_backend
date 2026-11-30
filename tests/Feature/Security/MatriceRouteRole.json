@@ -581,6 +581,16 @@
         "supradmin"
     ],
     "GET api/evaluations/{id}/time-status": "*",
+    "GET api/evaluations/{id}/tirages": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/files": "*",
     "GET api/files/stats": "*",
     "GET api/files/{id}": "*",
@@ -1145,6 +1155,16 @@
         "supradmin"
     ],
     "GET api/v1/evaluations/{id}/time-status": "*",
+    "GET api/v1/evaluations/{id}/tirages": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/files": "*",
     "GET api/v1/files/stats": "*",
     "GET api/v1/files/{id}": "*",
@@ -3234,6 +3254,16 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/evaluations/{id}/tirages": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/files/{file}": "*",
     "PUT api/forum/posts/{post}": "*",
     "PUT api/forum/topics/{topic}": "*",
@@ -3399,6 +3429,16 @@
         "supradmin"
     ],
     "PUT api/v1/evaluations/{id}": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PUT api/v1/evaluations/{id}/tirages": [
         "enseignant",
         "teacher",
         "coordinateur",

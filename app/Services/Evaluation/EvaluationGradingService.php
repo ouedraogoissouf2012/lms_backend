@@ -42,6 +42,8 @@ use App\Services\Evaluation\Student\RemiseDeCopie;
  */
 class EvaluationGradingService
 {
+    public function __construct(private readonly QuestionsDeLaCopie $questionsDeLaCopie) {}
+
     /**
      * Vérifie si la réponse étudiant à une question est correcte.
      *
@@ -120,6 +122,18 @@ class EvaluationGradingService
      * (« l'élève voit-il cette note ? ») en aurait fait une troisième copie :
      * elle monte donc ici, auprès de la primitive dont elle dérive.
      */
+    /**
+     * #1702 (D2) : la COPIE attend-elle une correction manuelle ? Sur ses seules questions
+     * posées ({@see QuestionsDeLaCopie}) : une dissertation non posée ne rend pas sa note
+     * provisoire.
+     */
+    public function copieRequiresManualGrading(EvaluationSubmission $copie): bool
+    {
+        return $this->questionsDeLaCopie->de($copie)->contains(
+            fn (EvaluationQuestion $question): bool => $this->requiresManualGrading($question)
+        );
+    }
+
     public function evaluationRequiresManualGrading(Evaluation $evaluation): bool
     {
         return $evaluation->questions->contains(
@@ -145,13 +159,14 @@ class EvaluationGradingService
     public function calculateScore(EvaluationSubmission $submission): void
     {
         $evaluation = $submission->evaluation()->with('questions')->first();
+        // #1702 (D2) : la note porte sur les questions POSÉES de la copie, pas sur toute l'évaluation.
 
         $totalPoints = 0;
         $earnedPoints = 0;
 
         $manualPoints = is_array($submission->manual_points) ? $submission->manual_points : [];
 
-        foreach ($evaluation->questions as $question) {
+        foreach ($this->questionsDeLaCopie->de($submission, $evaluation) as $question) {
             $totalPoints += $question->points;
 
             if ($this->requiresManualGrading($question)) {
@@ -172,6 +187,19 @@ class EvaluationGradingService
         $submission->score = $earnedPoints;
         $percentage = $totalPoints > 0 ? ($earnedPoints / $totalPoints) : 0;
         $submission->note_sur_20 = round($percentage * $evaluation->bareme, 2);
+    }
+
+    /**
+     * #1678 : la note décidée par la gestion au terme d'une réclamation. Elle remplace la note qui
+     * compte (`note_sur_20`) ; la copie est à renvoyer à KLASSCI (`synced_to_klassci` faux), dont
+     * le renvoi reste le geste de l'enseignant. Par le modèle (`saveOrFail`) : l'audit, et
+     * l'historique des notes (#1698), la consignent.
+     */
+    public function fixerLaNote(EvaluationSubmission $copie, float $note): void
+    {
+        $copie->note_sur_20 = round($note, 2);
+        $copie->synced_to_klassci = false;
+        $copie->saveOrFail();
     }
 
     /**

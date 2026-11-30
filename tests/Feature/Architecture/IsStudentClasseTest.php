@@ -26,6 +26,7 @@ final class IsStudentClasseTest extends TestCase
     private const CLASSES = [
         'app/Http/Requests/HideSeanceRequest.php' => [1, 'fermé : seul un élève masque une séance'],
         'app/Http/Requests/UnhideSeanceRequest.php' => [1, 'fermé : seul un élève démasque une séance'],
+        'app/Http/Requests/DeposerUneReclamationRequest.php' => [1, 'fermé : seul un élève réclame une note'],
         'app/Http/Requests/StartEvaluationRequest.php' => [1, 'fermé : seul un élève démarre une évaluation'],
         'app/Http/Requests/SubmitEvaluationRequest.php' => [1, 'fermé : seul un élève rend une copie'],
         'app/Services/Chapter/ChapterReadGate.php' => [1, 'fermé : hors élève, la leçon est introuvable'],
@@ -36,7 +37,9 @@ final class IsStudentClasseTest extends TestCase
         'app/Services/Audience/ElevesDeLaClasse.php' => [1, 'fermé : seul un élève est averti'],
         'app/Services/Seances/LigneDuRepliLocal.php' => [1, 'fermé : l étape suivante exige la gestion ou l audience'],
         'app/Services/Klassci/Auth/SynchrosDuLogin.php' => [1, 'fermé : hors élève, pas de synchronisation de classes'],
+        'app/Services/Evaluation/Classe/AccesAuBilanDeClasse.php' => [1, 'fermé : hors personnel et élève reconnu, refus 403'],
         'app/Services/Seances/UserOwnMatieresResolver.php' => [1, 'sans effet : choisit l endpoint, KLASSCI répond selon le jeton'],
+        'app/Services/Eleve/DossierDeLEleve.php' => [1, 'fermé : seul un compte élève a un dossier, tout autre est introuvable (#1657)'],
     ];
 
     public function test_chaque_appel_a_is_student_est_classe(): void

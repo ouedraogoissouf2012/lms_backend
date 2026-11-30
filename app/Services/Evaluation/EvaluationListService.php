@@ -37,6 +37,7 @@ final class EvaluationListService
         private readonly AnswerKeyAudience $answerKeyAudience,
         private readonly LearnerEvaluationScope $learnerScope,
         private readonly RosterAuthorityFactory $sources,
+        private readonly QuestionsDeLaCopie $questionsDeLaCopie,
     ) {}
 
     /**
@@ -161,6 +162,16 @@ final class EvaluationListService
         // modèle ; seul le premier le voit, et il faut le dire explicitement.
         if ($this->answerKeyAudience->maySee($user)) {
             $evaluation->questions->each->makeVisible(['correct_answers', 'explanation']);
+        }
+
+        // #1702 (D2) : l'élève compose sur SA copie : les questions posées, dans l'ordre figé à son
+        // démarrage. Sans copie (avant le démarrage), l'évaluation hors des viviers de tirage (D3) :
+        // le vivier n'est jamais exposé, seules les questions posées à tous le sont, comme avant.
+        if ($user->isLearnerAudience()) {
+            $copie = EvaluationSubmission::query()->where('evaluation_id', $evaluation->id)->ownedBy($user)->orderByDesc('attempt')->first();
+            $evaluation->setRelation('questions', $copie instanceof EvaluationSubmission
+                ? $this->questionsDeLaCopie->de($copie, $evaluation)
+                : $evaluation->questions->whereNull('tirage_id')->values());
         }
 
         return $this->catalogue()->presenter(collect([$evaluation]), $user)[0];

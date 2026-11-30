@@ -69,7 +69,8 @@ final class PermissionsDuRole
             Role::SuperAdmin => array_filter(Permission::cases(), static fn (Permission $p): bool => ! $p->estDeLaPlateforme()),
             // #1708 : l'admin d'école importe (la couche métier l'admettait déjà ; seule la route le refusait).
             // #1705 : l'export des données d'un élève est un acte de responsable de traitement (admin, pas coordinateur).
-            Role::Admin => [...self::PERSONNEL, ...self::GESTION, Permission::ComptesMotDePasse, Permission::ImportsImporter, Permission::ElevesExporter],
+            // #1704 : l'admin règle les seuils de l'alerte de décrochage.
+            Role::Admin => [...self::PERSONNEL, ...self::GESTION, Permission::ComptesMotDePasse, Permission::ImportsImporter, Permission::ElevesExporter, Permission::SuiviReglages],
             Role::Coordinateur => [
                 ...self::PERSONNEL,
                 ...self::GESTION,

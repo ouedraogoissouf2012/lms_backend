@@ -156,7 +156,7 @@ final class VisioActivationService implements VisioActivationSource
                 KlassciPayload::asArray($seanceFound['classe'] ?? null)['id'] ?? null
             ),
             // #1881 : l'identité d'ENSEIGNANT KLASSCI, jamais le numéro de compte (`klassci_id`, un autre espace).
-            'klassci_enseignant_id' => $user->klassci_id, // FALSIFICATION M1
+            'klassci_enseignant_id' => $user->klassci_enseignant_id,
             'enseignant_nom' => $user->name,
             'matiere_nom' => $matiereInfo['nom'] ?? $matiereInfo['libelle'] ?? null,
             'visio_enabled' => true,

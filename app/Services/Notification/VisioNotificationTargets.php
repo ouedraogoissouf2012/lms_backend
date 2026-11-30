@@ -149,7 +149,7 @@ final class VisioNotificationTargets
 
         if ($klassci !== null) {
             // #1881 : la séance porte l'identité d'ENSEIGNANT ; le compte de même numéro serait un autre enseignant.
-            return $comptes->where('klassci_id', $klassci) /* FALSIFICATION M4 */ ->whereIn('role', Role::Enseignant->aliases())->first();
+            return $comptes->where('klassci_enseignant_id', $klassci)->whereIn('role', Role::Enseignant->aliases())->first();
         }
 
         $auteur = Seance::query()->withoutGlobalScope('institution')->whereKey($id)->value('created_by');

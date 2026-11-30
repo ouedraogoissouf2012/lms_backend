@@ -11,6 +11,7 @@ use App\Http\Controllers\API\Evaluation\EvaluationDispenseController;
 use App\Http\Controllers\API\Evaluation\EvaluationKlassciSyncController;
 use App\Http\Controllers\API\Evaluation\EvaluationReleaseController;
 use App\Http\Controllers\API\Evaluation\EvaluationTeacherController;
+use App\Http\Controllers\API\Evaluation\EvaluationTiragesController;
 use App\Http\Controllers\API\Evaluation\ReclamationsDeNotesController;
 use App\Http\Controllers\API\Evaluation\Student\EvaluationStudentAttemptController;
 use App\Http\Controllers\API\Evaluation\Student\EvaluationStudentListController;
@@ -88,6 +89,10 @@ Route::middleware(['auth:sanctum', 'klassci.sync', 'permission:evaluations.gerer
     // #1698 (C2) : dispenser un élève d'une évaluation, ou lever sa dispense.
     Route::put('evaluations/{id}/dispenses', [EvaluationDispenseController::class, 'accorder'])->whereNumber('id');
     Route::delete('evaluations/{id}/dispenses', [EvaluationDispenseController::class, 'lever'])->whereNumber('id');
+
+    // #1702 (D3) : les règles de tirage au sort d'une évaluation.
+    Route::get('evaluations/{id}/tirages', [EvaluationTiragesController::class, 'lire'])->whereNumber('id');
+    Route::put('evaluations/{id}/tirages', [EvaluationTiragesController::class, 'definir'])->whereNumber('id');
 });
 
 // Routes du personnel (permission `evaluations.gerer`, #1665) pour les résultats d'évaluations

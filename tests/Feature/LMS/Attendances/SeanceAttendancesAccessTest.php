@@ -43,6 +43,8 @@ final class SeanceAttendancesAccessTest extends TestCase
             'institution_id' => $this->seance->institution_id,
             'role' => $role,
             'klassci_id' => $klassciId,
+            // #1881 : la séance porte l'identité d'ENSEIGNANT ; l'enseignant porte la même.
+            'klassci_enseignant_id' => $role === 'enseignant' ? $klassciId : null,
         ]);
     }
 
@@ -57,7 +59,7 @@ final class SeanceAttendancesAccessTest extends TestCase
 
     public function test_staff_passes_the_role_gate(): void
     {
-        // Enseignant propriétaire (klassci_id == klassci_enseignant_id de la séance).
+        // Enseignant propriétaire (son klassci_enseignant_id == celui de la séance, #1881).
         Sanctum::actingAs($this->userWithRole('enseignant', 777));
 
         // Le garde de rôle laisse passer le staff (≠ 403). Le détail de la

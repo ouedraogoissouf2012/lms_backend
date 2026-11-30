@@ -95,7 +95,7 @@ class SeanceFactory extends Factory
     }
 
     /**
-     * Pose `klassci_enseignant_id` (fiche ou compte, selon ce que la sync a écrit).
+     * Pose `klassci_enseignant_id` : l'identité d'ENSEIGNANT KLASSCI, jamais le numéro de compte (#1881).
      */
     public function forTeacher($klassciBelongingToTeacher): static
     {

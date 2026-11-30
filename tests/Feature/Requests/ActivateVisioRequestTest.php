@@ -43,7 +43,7 @@ class ActivateVisioRequestTest extends TestCase
             ->create(['klassci_token' => 'token-'.uniqid()]);
         $this->seance = Seance::factory()
             ->forInstitution($this->institution)
-            ->forTeacher($this->teacher->klassci_id)
+            ->forTeacher($this->teacher->klassci_enseignant_id)
             ->create();
     }
 

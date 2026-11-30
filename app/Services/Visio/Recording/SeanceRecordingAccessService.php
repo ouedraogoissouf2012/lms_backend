@@ -87,19 +87,16 @@ final class SeanceRecordingAccessService
     }
 
     /**
+     * L'identité d'ENSEIGNANT KLASSCI seule (#1881). Le numéro de compte (`klassci_id`) est un autre espace :
+     * l'accepter aussi faisait d'un collègue au compte de même numéro le propriétaire de l'enregistrement (#707).
+     *
      * @return list<int>
      */
     private function userTeacherIds(User $user): array
     {
-        $ids = [];
-        foreach (['klassci_id', 'klassci_enseignant_id'] as $key) {
-            $value = $user->getAttribute($key);
-            if (is_numeric($value)) {
-                $ids[] = (int) $value;
-            }
-        }
+        $identite = $user->getAttribute('klassci_enseignant_id');
 
-        return array_values(array_unique($ids));
+        return is_numeric($identite) ? [(int) $identite] : [];
     }
 
     /**

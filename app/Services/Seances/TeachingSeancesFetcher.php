@@ -212,7 +212,7 @@ final class TeachingSeancesFetcher
 
             $this->logger->info('Séance Klassci détectée - En attente d\'activation par l\'enseignant', [
                 'seance_id' => $klassciSeanceId,
-                'klassci_enseignant_id' => $user->klassci_id,
+                'klassci_enseignant_id' => $user->klassci_enseignant_id,
             ]);
         } catch (\Exception $e) {
             $this->journal->error('Erreur création entrée séance locale', $e, [

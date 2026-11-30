@@ -214,7 +214,7 @@ final class AliasDesNotificationsEtDesListesTest extends TestCase
         $ecole = $this->ecole(InstitutionMode::Klassci);
         $seance = Seance::factory()->for($ecole)->create();
         $cibles = $this->app->make(VisioNotificationTargets::class);
-        $charge = static fn (User $compte): array => ['seance_locale_id' => $seance->id, 'klassci_enseignant_id' => $compte->klassci_id];
+        $charge = static fn (User $compte): array => ['seance_locale_id' => $seance->id, 'klassci_enseignant_id' => $compte->klassci_enseignant_id];
 
         $coordinateur = $this->compte($ecole, 'coordinator');
         self::assertNull($cibles->enseignant($charge($coordinateur)), 'Un autre rôle n\'est pas l\'enseignant.');

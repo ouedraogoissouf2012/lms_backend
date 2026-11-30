@@ -48,12 +48,12 @@ final class VisioActorAuthorization
             return false;
         }
 
+        // #1881 : la séance porte l'identité d'ENSEIGNANT KLASSCI, comparée à celle de l'enseignant SEULE. Accepter
+        // aussi son numéro de compte ouvrait la collision de #707 : un collègue dont le compte égale l'identité de
+        // l'enseignant devenait propriétaire de sa séance.
         if ($seance->klassci_enseignant_id !== null) {
-            $ownerId = (int) $seance->klassci_enseignant_id;
-
-            return (is_numeric($teacher->klassci_enseignant_id)
-                    && (int) $teacher->klassci_enseignant_id === $ownerId)
-                || (is_numeric($teacher->klassci_id) && (int) $teacher->klassci_id === $ownerId);
+            return is_numeric($teacher->klassci_enseignant_id)
+                && (int) $teacher->klassci_enseignant_id === (int) $seance->klassci_enseignant_id;
         }
 
         return $seance->created_by !== null
@@ -77,17 +77,13 @@ final class VisioActorAuthorization
             return;
         }
 
-        $identitesKlassci = [];
-        foreach ([$teacher->klassci_enseignant_id, $teacher->klassci_id] as $id) {
-            if (is_numeric($id)) {
-                $identitesKlassci[] = (int) $id;
-            }
-        }
+        // L'identité d'ENSEIGNANT seule, comme teacherOwns() (#1881).
+        $identite = is_numeric($teacher->klassci_enseignant_id) ? (int) $teacher->klassci_enseignant_id : null;
 
         $seances->where($seances->qualifyColumn('institution_id'), $teacher->institution_id)
-            ->where(static function (Builder $proprietaire) use ($identitesKlassci, $teacher, $seances): void {
-                if ($identitesKlassci !== []) {
-                    $proprietaire->whereIn($seances->qualifyColumn('klassci_enseignant_id'), $identitesKlassci);
+            ->where(static function (Builder $proprietaire) use ($identite, $teacher, $seances): void {
+                if ($identite !== null) {
+                    $proprietaire->where($seances->qualifyColumn('klassci_enseignant_id'), $identite);
                 }
                 $proprietaire->orWhere(static fn (Builder $locale): Builder => $locale
                     ->whereNull($seances->qualifyColumn('klassci_enseignant_id'))

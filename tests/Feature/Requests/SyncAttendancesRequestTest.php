@@ -47,6 +47,7 @@ class SyncAttendancesRequestTest extends TestCase
         app(TenantManager::class)->set($this->institution);
         $this->teacher = User::factory()->teacher()->for($this->institution)->create([
             'klassci_id' => 777,
+            'klassci_enseignant_id' => 777,
             'klassci_token' => 'test_token_'.uniqid(),
         ]);
 

@@ -53,7 +53,8 @@ final class HistoriqueDesPresencesEnseignantTest extends TestCase
     public function test_ecole_klassci_l_enseignant_lit_ses_seances_miroir(): void
     {
         $ecole = $this->ecole(InstitutionMode::Klassci);
-        $enseignant = $this->enseignant($ecole, ['klassci_id' => 42]);
+        // #1881 : le miroir porte l'identité d'ENSEIGNANT de l'enseignant.
+        $enseignant = $this->enseignant($ecole, ['klassci_enseignant_id' => 42]);
         $sienne = $this->presence($this->seance($ecole, ['klassci_enseignant_id' => 42]));
         $this->presence($this->seance($ecole, ['klassci_enseignant_id' => 43]));
 
@@ -102,7 +103,8 @@ final class HistoriqueDesPresencesEnseignantTest extends TestCase
         /** @var list<int> $parRequete */
         $parRequete = $requete->orderBy('id')->pluck('id')->map(static fn ($id): int => (int) $id)->all();
 
-        self::assertSame([$seances[0]->id, $seances[1]->id, $seances[3]->id], $parInstance, 'la forme instance');
+        // #1881 : la séance au numéro de COMPTE (42) n'est plus la sienne ; seule l'identité d'enseignant (77) compte.
+        self::assertSame([$seances[1]->id, $seances[3]->id], $parInstance, 'la forme instance');
         self::assertSame($parInstance, $parRequete, 'la requête diverge de l\'instance');
     }
 

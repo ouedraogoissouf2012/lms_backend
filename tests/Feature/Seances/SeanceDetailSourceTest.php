@@ -317,7 +317,7 @@ final class SeanceDetailSourceTest extends TestCase
             'institution_id' => $this->institution->id,
             'klassci_seance_id' => self::KLASSCI_SEANCE_ID,
             'klassci_matiere_id' => self::KLASSCI_MATIERE_ID,
-            'klassci_enseignant_id' => $this->teacher->klassci_id,
+            'klassci_enseignant_id' => $this->teacher->klassci_enseignant_id,
             'classe_nom' => self::CLASSE_REELLE,
             'matiere_nom' => 'Anglais',
             'date_seance' => now()->addDays(3)->setTime(14, 0),

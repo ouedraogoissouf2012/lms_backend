@@ -130,7 +130,7 @@ final class AvertissementVisioEtablissementTest extends TestCase
         $classe = Classe::factory()->for($ecole)->create(['klassci_id' => self::CLASSE]);
         $eleve = User::factory()->student()->for($ecole)->create();
         $classe->etudiants()->attach($eleve->id, ['statut' => 'actif']);
-        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_id' => self::ENSEIGNANT]);
+        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_id' => self::ENSEIGNANT, 'klassci_enseignant_id' => self::ENSEIGNANT]);
 
         return [$ecole, $eleve, $enseignant];
     }

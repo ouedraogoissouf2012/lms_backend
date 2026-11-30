@@ -66,7 +66,7 @@ final class SourcesKlassciDeclarentIdLocalTest extends TestCase
     {
         Queue::fake();
         $ecole = Institution::factory()->create();
-        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_token' => self::JETON, 'klassci_id' => 9]);
+        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_token' => self::JETON, 'klassci_id' => 9, 'klassci_enseignant_id' => 9]);
         $seance = Seance::factory()->for($ecole)->create([
             'klassci_seance_id' => self::SEANCE_KLASSCI,
             'klassci_classe_id' => self::CLASSE_KLASSCI,
@@ -86,7 +86,7 @@ final class SourcesKlassciDeclarentIdLocalTest extends TestCase
     public function test_la_synchronisation_declare_l_id_local_de_la_seance_creee(): void
     {
         $ecole = Institution::factory()->create();
-        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_token' => self::JETON, 'klassci_id' => 9]);
+        $enseignant = User::factory()->teacher()->for($ecole)->create(['klassci_token' => self::JETON, 'klassci_id' => 9, 'klassci_enseignant_id' => 9]);
         $classe = Classe::factory()->for($ecole)->create(['klassci_id' => self::CLASSE_KLASSCI]);
         $eleve = User::factory()->student()->for($ecole)->create();
         $classe->etudiants()->attach($eleve->id, ['statut' => 'actif']);

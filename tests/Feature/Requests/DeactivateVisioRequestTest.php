@@ -45,7 +45,7 @@ class DeactivateVisioRequestTest extends TestCase
             ->create(['klassci_id' => 101]);
         $this->seance = Seance::factory()
             ->forInstitution($this->institution)
-            ->forTeacher($this->teacher->klassci_id)
+            ->forTeacher($this->teacher->klassci_enseignant_id)
             ->withVisio()
             ->create();
     }

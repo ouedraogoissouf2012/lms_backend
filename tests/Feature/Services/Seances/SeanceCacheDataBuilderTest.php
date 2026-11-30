@@ -31,6 +31,8 @@ final class SeanceCacheDataBuilderTest extends TestCase
         return User::factory()->for($institution)->create([
             'name' => 'Prof Test',
             'klassci_id' => 909,
+            // #1881 : l'identité d'ENSEIGNANT, distincte du compte, est celle que la séance porte.
+            'klassci_enseignant_id' => 5103,
         ]);
     }
 
@@ -51,7 +53,7 @@ final class SeanceCacheDataBuilderTest extends TestCase
         self::assertSame($owner->institution_id, $data['institution_id']);
         self::assertSame(10, $data['klassci_matiere_id']);
         self::assertSame(501, $data['klassci_classe_id']);
-        self::assertSame(909, $data['klassci_enseignant_id']);
+        self::assertSame(5103, $data['klassci_enseignant_id'], "La séance porte l'identité d'enseignant, jamais le compte (#1881).");
         self::assertSame('Prof Test', $data['enseignant_nom']);
         self::assertSame('Mathématiques', $data['matiere_nom']);
         self::assertSame('Mathématiques', $data['titre']);

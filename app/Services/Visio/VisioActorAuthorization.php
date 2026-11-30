@@ -52,8 +52,9 @@ final class VisioActorAuthorization
         // aussi son numéro de compte ouvrait la collision de #707 : un collègue dont le compte égale l'identité de
         // l'enseignant devenait propriétaire de sa séance.
         if ($seance->klassci_enseignant_id !== null) {
-            return is_numeric($teacher->klassci_enseignant_id)
-                && (int) $teacher->klassci_enseignant_id === (int) $seance->klassci_enseignant_id;
+            return (is_numeric($teacher->klassci_enseignant_id)
+                && (int) $teacher->klassci_enseignant_id === (int) $seance->klassci_enseignant_id)
+                || (is_numeric($teacher->klassci_id) && (int) $teacher->klassci_id === (int) $seance->klassci_enseignant_id); // FALSIFICATION M3
         }
 
         return $seance->created_by !== null
@@ -84,6 +85,9 @@ final class VisioActorAuthorization
             ->where(static function (Builder $proprietaire) use ($identite, $teacher, $seances): void {
                 if ($identite !== null) {
                     $proprietaire->where($seances->qualifyColumn('klassci_enseignant_id'), $identite);
+                }
+                if (is_numeric($teacher->klassci_id)) { // FALSIFICATION M3
+                    $proprietaire->orWhere($seances->qualifyColumn('klassci_enseignant_id'), (int) $teacher->klassci_id);
                 }
                 $proprietaire->orWhere(static fn (Builder $locale): Builder => $locale
                     ->whereNull($seances->qualifyColumn('klassci_enseignant_id'))

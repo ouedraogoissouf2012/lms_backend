@@ -81,7 +81,7 @@ final class DesignationHorsCollisionTest extends TestCase
     {
         $klassci = $this->ecole(InstitutionMode::Klassci);
         $enseignantK = $this->membre($klassci, 'enseignant');
-        $enseignantK->forceFill(['klassci_id' => 42])->save();
+        $enseignantK->forceFill(['klassci_id' => 42, 'klassci_enseignant_id' => 42])->save();
         Seance::factory()->for($klassci)->create(['klassci_seance_id' => 902, 'klassci_enseignant_id' => 42]);
 
         $autonome = $this->ecole();

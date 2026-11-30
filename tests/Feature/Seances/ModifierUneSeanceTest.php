@@ -197,7 +197,7 @@ final class ModifierUneSeanceTest extends TestCase
     {
         [$ecole, $enseignant] = $this->ecoleKlassci();
         $seance = Seance::factory()->forInstitution($ecole)->create([
-            'klassci_enseignant_id' => $enseignant->klassci_id,
+            'klassci_enseignant_id' => $enseignant->klassci_enseignant_id,
             'date_seance' => Carbon::now()->addDays(4),
         ]);
 

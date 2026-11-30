@@ -52,6 +52,7 @@ final class AttendancesSyncNoNPlusOneTest extends TestCase
 
         $this->teacher = User::factory()->teacher()->for($this->institution)->create([
             'klassci_id' => 777,
+            'klassci_enseignant_id' => 777,
             'klassci_token' => 'test-token',
         ]);
 

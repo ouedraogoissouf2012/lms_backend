@@ -56,7 +56,9 @@ final class SeanceCacheDataBuilder
             'institution_id' => $owner->institution_id,
             'klassci_matiere_id' => KlassciPayload::toInt($matiere['id'] ?? null),
             'klassci_classe_id' => KlassciPayload::toInt($classe['id'] ?? null),
-            'klassci_enseignant_id' => $owner->klassci_id,
+            // #1881 : l'identité d'ENSEIGNANT KLASSCI (#1409), celle de l'annuaire et de `evaluations`, jamais le
+            // numéro de compte. Sans identité : null, sans repli ; la séance se possède alors par `created_by`.
+            'klassci_enseignant_id' => $owner->klassci_enseignant_id,
             'enseignant_nom' => $owner->name,
             'matiere_nom' => $matiereNom,
             'classe_nom' => KlassciPayload::toStringOrNull($classe['nom'] ?? null),

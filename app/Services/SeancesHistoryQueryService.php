@@ -80,11 +80,14 @@ final class SeancesHistoryQueryService
         if ($user->isTeacher()) {
             $query->where(function (Builder $owned) use ($user): void {
                 $owned->where(function (Builder $klassci) use ($user): void {
+                    // #1881 : l'identité d'ENSEIGNANT seule ; le numéro de compte est un autre espace (#707).
+                    // Sans identité, `where(col, null)` deviendrait `whereNull` : aucune séance KLASSCI, jamais toutes.
                     $klassci->whereNotNull('klassci_enseignant_id')
-                        ->where(function (Builder $ids) use ($user): void {
-                            $ids->where('klassci_enseignant_id', $user->klassci_enseignant_id)
-                                ->orWhere('klassci_enseignant_id', $user->klassci_id);
-                        });
+                        ->when(
+                            is_numeric($user->klassci_enseignant_id),
+                            static fn (Builder $q): Builder => $q->where('klassci_enseignant_id', (int) $user->klassci_enseignant_id),
+                            static fn (Builder $q): Builder => $q->whereRaw('1 = 0'),
+                        );
                 })->orWhere(function (Builder $local) use ($user): void {
                     $local->whereNull('klassci_enseignant_id')
                         ->where('created_by', $user->id);

@@ -126,7 +126,7 @@ final class SeanceUpsertService
             'seance_locale_id' => $seance->id,
             'institution_id' => $institutionId,
             'klassci_classe_id' => $classeId,
-            'klassci_enseignant_id' => $teacher->klassci_id,
+            'klassci_enseignant_id' => $teacher->klassci_enseignant_id,
             'matiere_nom' => $matiereNom,
             'enseignant_nom' => $teacher->name,
         ]);

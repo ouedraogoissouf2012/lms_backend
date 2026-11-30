@@ -59,7 +59,7 @@ final class UneNotificationPorteLEcoleDeSonDestinataireTest extends TestCase
     public function test_l_enseignant_d_une_seance_klassci_est_averti_avec_son_ecole(): void
     {
         $ecole = Institution::factory()->create();
-        $enseignant = User::factory()->teacher()->create(['institution_id' => $ecole->id, 'klassci_id' => 9101]);
+        $enseignant = User::factory()->teacher()->create(['institution_id' => $ecole->id, 'klassci_id' => 9101, 'klassci_enseignant_id' => 9101]);
 
         $this->demarrer(501, ['klassci_enseignant_id' => 9101, 'institution_id' => $ecole->id, 'matiere_nom' => 'Physique']);
 

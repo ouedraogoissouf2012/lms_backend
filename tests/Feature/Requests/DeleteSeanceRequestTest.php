@@ -33,9 +33,11 @@ class DeleteSeanceRequestTest extends TestCase
         $this->institution = Institution::factory()->create();
         $this->teacher = User::factory()->teacher()->for($this->institution)->create([
             'klassci_id' => 100,
+            'klassci_enseignant_id' => 100,
         ]);
         $this->otherTeacher = User::factory()->teacher()->for($this->institution)->create([
             'klassci_id' => 101,
+            'klassci_enseignant_id' => 101,
         ]);
         // `klassci_id` EXPLICITE, et ce n'est pas cosmétique. La factory tire
         // `fake()->unique()->numberBetween(1, 10000)` : `unique()` garantit

@@ -213,7 +213,7 @@ final class DetailLuEnBaseTest extends TestCase
     private function enseignant(int $klassciId): User
     {
         $enseignant = $this->membre($this->ecole, 'enseignant');
-        $enseignant->forceFill(['klassci_token' => 'jeton', 'klassci_id' => $klassciId])->save();
+        $enseignant->forceFill(['klassci_token' => 'jeton', 'klassci_id' => $klassciId, 'klassci_enseignant_id' => $klassciId])->save();
 
         return $enseignant;
     }

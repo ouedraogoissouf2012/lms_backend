@@ -138,6 +138,8 @@ class PrivilegedVisioRoutesAuthorizationTest extends TestCase
             'institution_id' => $this->institution->id,
             'role' => $role,
             'klassci_id' => $klassciId,
+            // #1881 : un enseignant possède une séance par son identité d'ENSEIGNANT, jamais par son compte.
+            'klassci_enseignant_id' => $role === 'enseignant' ? $klassciId : null,
             'klassci_token' => 'token-'.$klassciId,
         ]);
     }

@@ -158,10 +158,10 @@ final class SeanceTenantIsolationTest extends TestCase
         $schoolB = Institution::factory()->create(['slug' => 'school-b']);
 
         $teacherA = User::factory()->for($schoolA)->create([
-            'role' => 'enseignant', 'name' => 'Prof A', 'klassci_id' => 1001, 'klassci_token' => 'token-a',
+            'role' => 'enseignant', 'name' => 'Prof A', 'klassci_id' => 1001, 'klassci_enseignant_id' => 1001, 'klassci_token' => 'token-a',
         ]);
         $teacherB = User::factory()->for($schoolB)->create([
-            'role' => 'enseignant', 'name' => 'Prof B', 'klassci_id' => 2002, 'klassci_token' => 'token-b',
+            'role' => 'enseignant', 'name' => 'Prof B', 'klassci_id' => 2002, 'klassci_enseignant_id' => 2002, 'klassci_token' => 'token-b',
         ]);
 
         $this->mock(KlassciProxyService::class, function (MockInterface $mock): void {

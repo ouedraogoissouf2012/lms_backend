@@ -134,7 +134,9 @@ final class ParcoursEcoleKlassciTest extends TestCase
 
         $this->fournisseurAnnonce($enregistrement)->assertStatus(202);
 
-        $chapitre = Chapter::query()->findOrFail($enregistrement->refresh()->chapter_id);
+        $enregistrement->refresh();
+        self::assertNotNull($enregistrement->chapter_id, $this->pourquoiSansChapitre($enregistrement, $lecon));
+        $chapitre = Chapter::query()->findOrFail($enregistrement->chapter_id);
         self::assertSame($lecon->id, $chapitre->lesson_id);
         $this->avecLeJeton($eleve)->getJson("/api/chapters/{$chapitre->id}")
             ->assertOk()
@@ -148,6 +150,23 @@ final class ParcoursEcoleKlassciTest extends TestCase
             $reponse = $this->avecLeJeton($prof)->postJson('/api/lms/seances/'.self::SEANCE."/{$geste}");
             self::assertSame(200, $reponse->status(), $this->diagnostic($geste, $reponse));
         }
+    }
+
+    /**
+     * Pourquoi l'enregistrement n'a pas de chapitre : son statut et son motif (le résolveur ne journalise
+     * qu'un warning, que ce test ne collecte pas), l'espace KLASSCI de la séance, et le cours attendu.
+     */
+    private function pourquoiSansChapitre(SeanceRecording $enregistrement, Lesson $lecon): string
+    {
+        $seance = Seance::query()->withoutGlobalScopes()->find($enregistrement->seance_id);
+
+        return 'Enregistrement sans chapitre : '.json_encode([
+            'statut' => $enregistrement->status->value,
+            'motif' => $enregistrement->error_message,
+            'seance' => $seance?->only(['institution_id', 'klassci_matiere_id', 'klassci_classe_id', 'klassci_enseignant_id', 'matiere_id', 'classe_id']),
+            'cours' => $lecon->only(['institution_id', 'matiere_id', 'classe_id', 'enseignant_id']),
+            'enseignant' => User::query()->withoutGlobalScopes()->find($lecon->enseignant_id)?->only(['id', 'klassci_enseignant_id']),
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     /** Le geste, la réponse, et les erreurs journalisées pendant la requête. */

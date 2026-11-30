@@ -53,6 +53,9 @@ return [
         'demandes_inscription',
         // #1661 : le catalogue des pièces à fournir (institution_id NOT NULL).
         'pieces_a_fournir',
+        // #1663 : règles et décisions de passage (institution_id NOT NULL).
+        'regles_de_passage',
+        'decisions_de_passage',
         'creneaux',
         // #1662 — les documents de scolarité émis ; table neuve, NOT NULL.
         'documents_emis',
@@ -80,6 +83,8 @@ return [
         // #1702 (D1) : la banque de questions.
         'categories_de_questions',
         'questions_de_banque',
+        // #1698 (C2) : la dispense d'un élève pour une évaluation.
+        'dispenses_d_evaluation',
         // #1702 (D3) : les règles de tirage d'une évaluation.
         'tirages_d_evaluation',
         'seances',

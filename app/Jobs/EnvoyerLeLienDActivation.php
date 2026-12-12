@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Enums\EtatDeLEnvoi;
 use App\Models\Institution;
 use App\Models\User;
 use App\Notifications\LienDActivationDuCompte;
+use App\Services\Activation\SuiviDeLEnvoi;
 use App\Services\Activation\UsageDuJeton;
 use App\Support\Logging\CaughtExceptionLog;
 use Illuminate\Bus\Queueable;
@@ -39,6 +41,17 @@ use Throwable;
  * Brevo ; au-delà, la tâche reste dans `failed_jobs`, et le supradmin garde le lien de secours.
  *
  * Le titulaire se retrouve par SA CLÉ et son école, filtrées explicitement, sans tenant (#880).
+ *
+ * ## L'état de l'envoi est écrit sur le jeton (#1882)
+ *
+ * - `handle` réussi → `envoye` : le relais SMTP a ACCEPTÉ le courriel (la notification n'est pas en file). Le LMS
+ *   ne sait pas s'il est arrivé, et l'état ne le prétend pas.
+ * - Titulaire ou école introuvable → `echec`, sans nouvel essai : un essai de plus ne les ferait pas réapparaître.
+ *   Avant #1882, ce cas finissait en silence, comme une réussite.
+ * - Dernier essai épuisé (`failed`) → `echec`. Entre deux essais, l'état reste `en_file`.
+ *
+ * `jetonId` est `null` pour une tâche mise en file avant #1882 : sa charge ne porte pas la propriété, que
+ * `SerializesModels::__unserialize()` laisse alors NON INITIALISÉE. {@see self::jeton()} la lit par `isset`.
  */
 final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
 {
@@ -59,11 +72,12 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
         public readonly int $titulaireId,
         public readonly int $institutionId,
         public readonly string $lien,
+        public readonly ?int $jetonId = null,
     ) {
         $this->onQueue('high');
     }
 
-    public function handle(): void
+    public function handle(SuiviDeLEnvoi $suivi): void
     {
         $titulaire = User::query()->withoutGlobalScope('institution')
             ->whereKey($this->titulaireId)
@@ -72,17 +86,30 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
         $ecole = Institution::query()->whereKey($this->institutionId)->value('name');
 
         if (! $titulaire instanceof User || ! is_string($ecole)) {
+            $suivi->poser($this->jeton(), EtatDeLEnvoi::Echec);
+
             return;
         }
 
         $titulaire->notify(new LienDActivationDuCompte($this->lien, $ecole, UsageDuJeton::joursDActivation()));
+        $suivi->poser($this->jeton(), EtatDeLEnvoi::Envoye);
     }
 
-    /** Ni le lien ni l'adresse n'entrent au journal : l'école suffit à situer la panne (SMTP, Brevo). */
+    /**
+     * Ni le lien ni l'adresse n'entrent au journal : l'école suffit à situer la panne (SMTP, Brevo). Le journal
+     * d'abord : si la base est la panne, l'écriture de l'état échouera, et le diagnostic doit déjà être écrit.
+     */
     public function failed(Throwable $exception): void
     {
         app(CaughtExceptionLog::class)->error('Job EnvoyerLeLienDActivation failed', $exception, [
             'institution_id' => $this->institutionId,
         ]);
+
+        app(SuiviDeLEnvoi::class)->poser($this->jeton(), EtatDeLEnvoi::Echec);
+    }
+
+    private function jeton(): ?int
+    {
+        return isset($this->jetonId) ? $this->jetonId : null;
     }
 }

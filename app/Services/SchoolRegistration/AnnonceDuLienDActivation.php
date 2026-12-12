@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services\SchoolRegistration;
 
+use App\Enums\EtatDeLEnvoi;
 use App\Jobs\EnvoyerLeLienDActivation;
+use App\Services\Activation\SuiviDeLEnvoi;
 use App\Services\Mail\CanalDeCourriel;
 use Illuminate\Contracts\Bus\Dispatcher;
 
@@ -16,12 +18,16 @@ use Illuminate\Contracts\Bus\Dispatcher;
  * `LocalMotDePasseOublie`.
  *
  * La tâche part APRÈS le commit (`afterCommit()`) : une validation annulée n'envoie rien.
+ *
+ * #1882 : l'état `en_file` est posé sur le jeton AVANT la mise en file. Posé après, il écraserait l'état qu'une
+ * file synchrone aurait déjà écrit (`envoye` ou `echec`).
  */
 final class AnnonceDuLienDActivation
 {
     public function __construct(
         private readonly CanalDeCourriel $canal,
         private readonly Dispatcher $bus,
+        private readonly SuiviDeLEnvoi $suivi,
     ) {}
 
     /** @return string|null l'adresse à laquelle le lien part, `null` s'il ne part pas */
@@ -34,7 +40,8 @@ final class AnnonceDuLienDActivation
             return null;
         }
 
-        $this->bus->dispatch((new EnvoyerLeLienDActivation($titulaire, $ecole, $ouverte->lienActivation))->afterCommit());
+        $this->suivi->poser($ouverte->jetonId, EtatDeLEnvoi::EnFile);
+        $this->bus->dispatch((new EnvoyerLeLienDActivation($titulaire, $ecole, $ouverte->lienActivation, $ouverte->jetonId))->afterCommit());
 
         return $ouverte->proprietaire->email;
     }

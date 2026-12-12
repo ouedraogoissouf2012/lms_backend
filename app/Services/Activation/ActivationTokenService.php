@@ -37,7 +37,8 @@ final class ActivationTokenService
     private const LONGUEUR = 64;
 
     /**
-     * Émet un jeton pour ce compte et rend le CLAIR, une seule fois.
+     * Émet un jeton pour ce compte et rend le CLAIR, une seule fois, avec l'identifiant de sa ligne (#1882 :
+     * l'envoi du lien se suit sur elle).
      *
      * Tout jeton vivant du même compte est d'abord consommé : un lien réémis
      * doit invalider le précédent, sinon un lien égaré resterait utilisable.
@@ -45,7 +46,7 @@ final class ActivationTokenService
      * L'usage fixe la durée de vie ({@see UsageDuJeton}) : sept jours pour une
      * activation transmise hors bande, une heure pour une réinitialisation (#808).
      */
-    public function emettre(User $user, UsageDuJeton $usage): string
+    public function emettre(User $user, UsageDuJeton $usage): JetonEmis
     {
         $this->invaliderLesPrecedents($user);
 
@@ -66,7 +67,7 @@ final class ActivationTokenService
         $jeton->expires_at = $usage->expiration();
         $jeton->save();
 
-        return $clair;
+        return new JetonEmis($jeton->id, $clair);
     }
 
     /**

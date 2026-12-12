@@ -77,7 +77,7 @@ final class EnvoyerLeLienDeReinitialisation implements ShouldQueue
             return;
         }
 
-        $lien = $liens->pour($jetons->emettre($compte, UsageDuJeton::Reinitialisation));
+        $lien = $liens->pour($jetons->emettre($compte, UsageDuJeton::Reinitialisation)->clair);
         $compte->notify(new LienDeReinitialisationDuMotDePasse($lien, UsageDuJeton::minutesDeReinitialisation()));
     }
 

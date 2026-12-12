@@ -104,16 +104,19 @@ final class SchoolRequestDecisionService
 
             $proprietaire = $this->creerProprietaire($demande, $institution);
 
-            $demande->statut = SchoolRequestStatus::Validee;
-            $demande->institution_id = $this->cle($institution);
-            $demande->decide_par_user_id = $this->cle($decideur);
-            $demande->decide_le = now();
-            $demande->save();
-
             // Le lien est bâti DANS la transaction : si l'adresse du front
             // manque, rien n'est écrit. Remettre un lien mort laisserait une
             // école sans accès et une demande marquée validée.
-            $activation = $this->liens->pour($this->activations->emettre($proprietaire, UsageDuJeton::Activation));
+            $jeton = $this->activations->emettre($proprietaire, UsageDuJeton::Activation);
+            $activation = $this->liens->pour($jeton->clair);
+
+            $demande->statut = SchoolRequestStatus::Validee;
+            $demande->institution_id = $this->cle($institution);
+            // #1882 : la demande désigne LE jeton de son lien, dont l'envoi se lit ensuite.
+            $demande->activation_token_id = $jeton->id;
+            $demande->decide_par_user_id = $this->cle($decideur);
+            $demande->decide_le = now();
+            $demande->save();
 
             $this->logger->info('Demande d\'ouverture validee', [
                 'demande_id' => $demande->getKey(),
@@ -121,7 +124,7 @@ final class SchoolRequestDecisionService
                 'decide_par' => $decideur->getKey(),
             ]);
 
-            return new EcoleOuverte($institution, $proprietaire, $activation);
+            return new EcoleOuverte($institution, $proprietaire, $activation, $jeton->id);
         });
 
         // `transaction()` rend `mixed` : on RESTREINT, comme le fait déjà
@@ -132,7 +135,7 @@ final class SchoolRequestDecisionService
         }
 
         // #1620 : APRÈS la transaction, le lien part aussi au titulaire, quand le canal existe.
-        return new EcoleOuverte($ouverte->institution, $ouverte->proprietaire, $ouverte->lienActivation, $this->annonce->annoncer($ouverte));
+        return new EcoleOuverte($ouverte->institution, $ouverte->proprietaire, $ouverte->lienActivation, $ouverte->jetonId, $this->annonce->annoncer($ouverte));
     }
 
     /**

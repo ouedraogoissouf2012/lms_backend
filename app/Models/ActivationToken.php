@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\EtatDeLEnvoi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -21,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property string $token_hash Empreinte SHA-256 ; le clair n'est jamais stocké.
  * @property Carbon $expires_at
  * @property Carbon|null $consumed_at
+ * @property EtatDeLEnvoi|null $envoi #1882 : l'envoi par courriel de CE lien ; `null` = aucun envoi posé.
+ * @property Carbon|null $envoi_le Date de la dernière transition de l'envoi.
  * @property-read User|null $user
  *
  * @see docs/adr/2026-09-15-803-02-validation-atomique.md
@@ -44,6 +47,8 @@ class ActivationToken extends Model
         return [
             'expires_at' => 'datetime',
             'consumed_at' => 'datetime',
+            'envoi' => EtatDeLEnvoi::class,
+            'envoi_le' => 'datetime',
         ];
     }
 

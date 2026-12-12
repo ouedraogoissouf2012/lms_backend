@@ -7,6 +7,7 @@ namespace App\Services\Seances\AutoClose;
 use App\Enums\Role;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
+use App\Services\Visio\AttendanceLifecycleService;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
 use Illuminate\Database\DatabaseManager;
@@ -37,6 +38,7 @@ final class SeanceClosingService
         private readonly DatabaseManager $db,
         private readonly LoggerInterface $logger,
         private readonly CaughtExceptionLog $journal,
+        private readonly AttendanceLifecycleService $lifecycle,
     ) {}
 
     /**
@@ -61,15 +63,9 @@ final class SeanceClosingService
                 ->where('status', 'connected')
                 ->get();
 
+            // #1885 : par le seul point de sortie, qui ferme aussi l'intervalle de connexion.
             foreach ($stillConnected as $attendance) {
-                $attendance->status = 'disconnected';
-                $attendance->left_at = $endTimestamp;
-
-                if ($attendance->joined_at) {
-                    $attendance->duration_minutes = $attendance->joined_at->diffInMinutes($endTimestamp);
-                }
-
-                $attendance->save();
+                $this->lifecycle->disconnect($attendance, $endTimestamp);
             }
 
             // Fermer la séance

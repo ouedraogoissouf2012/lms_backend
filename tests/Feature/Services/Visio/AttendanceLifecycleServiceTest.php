@@ -7,6 +7,7 @@ use App\Models\Institution;
 use App\Models\Seance;
 use App\Models\User;
 use App\Services\Visio\AttendanceLifecycleService;
+use App\Services\Visio\ConnexionsVisio;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Psr\Log\NullLogger;
@@ -85,6 +86,6 @@ class AttendanceLifecycleServiceTest extends TestCase
 
     private function service(): AttendanceLifecycleService
     {
-        return new AttendanceLifecycleService(new NullLogger);
+        return new AttendanceLifecycleService(new NullLogger, new ConnexionsVisio);
     }
 }

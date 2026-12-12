@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Report\AttendanceReportContextBuilder;
 use App\Services\Report\ReportGenerationService;
 use App\Services\TenantManager;
+use App\Services\Visio\AttendanceLifecycleService;
 use App\Support\Logging\CaughtExceptionLog;
 use Barryvdh\DomPDF\PDF;
 use Carbon\Carbon;
@@ -38,7 +39,7 @@ class FinalizeSeanceAttendancesTest extends TestCase
             'last_seen_at' => now()->subMinutes(50),
         ]);
 
-        (new FinalizeSeanceAttendances)->handle(new NullLogger);
+        (new FinalizeSeanceAttendances)->handle(new NullLogger, app(AttendanceLifecycleService::class));
 
         $attendance->refresh();
         $this->assertSame('disconnected', $attendance->status);
@@ -59,7 +60,7 @@ class FinalizeSeanceAttendancesTest extends TestCase
             'institution_id' => $institution->id,
         ]);
 
-        (new FinalizeSeanceAttendances)->handle(new NullLogger);
+        (new FinalizeSeanceAttendances)->handle(new NullLogger, app(AttendanceLifecycleService::class));
 
         $attendance->refresh();
         $this->assertSame('connected', $attendance->status);
@@ -86,7 +87,7 @@ class FinalizeSeanceAttendancesTest extends TestCase
             'last_seen_at' => now()->subMinutes(50),
         ]);
 
-        (new FinalizeSeanceAttendances)->handle(new NullLogger);
+        (new FinalizeSeanceAttendances)->handle(new NullLogger, app(AttendanceLifecycleService::class));
 
         $pdf = new CapturingPdf;
         $service = new ReportGenerationService(

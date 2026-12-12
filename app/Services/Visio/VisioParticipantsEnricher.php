@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Visio;
 
 use App\Models\ESBTPAttendance;
+use App\Models\Seance;
+use App\Services\Attendances\Presence\ContexteDePresence;
+use App\Services\Attendances\Presence\IntervallesDeConnexion;
+use App\Services\Attendances\Presence\ReglagesDeLaPresence;
 use App\Services\AttendanceStatusService;
 
 /**
@@ -20,13 +24,31 @@ use App\Services\AttendanceStatusService;
  * Co-extraction avec `VisioParticipantsListService` afin de garder
  * chacun ≤300 lignes (§1.1).
  *
+ * #1885 : la durée est le temps CUMULÉ de l'élève (union de ses intervalles de connexion, reconnexions comprises),
+ * et non plus sa seule dernière session ; sous le seuil de présence de l'école, le statut est « Absent ».
+ *
  * @see PRODUCTION_STANDARDS.md §1.1 — Services ≤300 lignes
  */
 final class VisioParticipantsEnricher
 {
     public function __construct(
         private readonly AttendanceStatusService $attendanceStatus,
+        private readonly IntervallesDeConnexion $intervalles,
     ) {}
+
+    /**
+     * Le contexte de présence de la salle, lu UNE fois pour tous ses élèves.
+     *
+     * @param  iterable<ESBTPAttendance>  $lignes
+     */
+    public function contexte(Seance $visio, iterable $lignes): ContexteDePresence
+    {
+        return new ContexteDePresence(
+            $this->intervalles->deLaSeance($visio, $lignes),
+            ReglagesDeLaPresence::deLEcole($visio->institution_id)->seuilPourcentage,
+            now(),
+        );
+    }
 
     /**
      * Construit la fiche enrichie d'un étudiant (présent ou absent).
@@ -42,6 +64,7 @@ final class VisioParticipantsEnricher
         ?string $heureDebut,
         ?string $heureFin,
         ?string $visioStatus,
+        ContexteDePresence $presence,
     ): array {
         $studentId = $student['id'] ?? null;
         $isPresent = $studentId !== null && isset($actualParticipantsById[$studentId]);
@@ -65,6 +88,7 @@ final class VisioParticipantsEnricher
             $heureDebut,
             $heureFin,
             $visioStatus,
+            $presence,
         ));
     }
 
@@ -77,15 +101,10 @@ final class VisioParticipantsEnricher
         ?string $heureDebut,
         ?string $heureFin,
         ?string $visioStatus,
+        ContexteDePresence $presence,
     ): array {
-        // Calculer la durée dynamiquement si l'étudiant est toujours connecté
-        if ($attendance->status === 'connected' && $attendance->joined_at) {
-            // Si toujours connecté, calculer la durée depuis joined_at jusqu'à maintenant
-            $durationMinutes = $attendance->joined_at->diffInMinutes(now());
-        } else {
-            // Si déconnecté, utiliser la durée enregistrée
-            $durationMinutes = $attendance->duration_minutes ?? 0;
-        }
+        // #1885 : le temps cumulé, sessions closes et session en cours jusqu'à maintenant.
+        $durationMinutes = $presence->minutesDe($attendance->user_id);
 
         $percentage = $seanceDurationMinutes > 0
             ? round(($durationMinutes / $seanceDurationMinutes) * 100)
@@ -99,6 +118,7 @@ final class VisioParticipantsEnricher
             $heureDebut,
             $heureFin,
             $visioStatus,
+            $presence->seuil,
         );
 
         // Formatter la durée dynamiquement

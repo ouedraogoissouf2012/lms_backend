@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Jobs\Concerns\InteractsWithDrainBudget;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
+use App\Services\Visio\AttendanceLifecycleService;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
@@ -45,7 +46,7 @@ class FinalizeSeanceAttendances implements ShouldQueue
      * - Calcule la durée de participation
      * - Enregistre left_at comme heure_fin de la séance
      */
-    public function handle(LoggerInterface $logger): void
+    public function handle(LoggerInterface $logger, AttendanceLifecycleService $lifecycle): void
     {
         $now = Carbon::now();
         $finalizedCount = 0;
@@ -64,10 +65,10 @@ class FinalizeSeanceAttendances implements ShouldQueue
         Seance::where('is_active', true)
             ->whereNotNull('visio_ended_at')
             ->where('visio_ended_at', '<=', $cutoff)
-            ->chunkById($this->drainChunkSize, function ($seances) use (&$finalizedCount, &$seancesProcessed, &$budgetReached, $startedAt, $logger) {
+            ->chunkById($this->drainChunkSize, function ($seances) use (&$finalizedCount, &$seancesProcessed, &$budgetReached, $startedAt, $logger, $lifecycle) {
                 foreach ($seances as $seance) {
                     $seancesProcessed++;
-                    $finalizedCount += $this->finalizeSeance($seance, $logger);
+                    $finalizedCount += $this->finalizeSeance($seance, $logger, $lifecycle);
                 }
 
                 if ($this->drainBudgetExceeded($startedAt)) {
@@ -91,7 +92,7 @@ class FinalizeSeanceAttendances implements ShouldQueue
      * Retourne le nombre de participants finalisés (0 si aucun — la séance
      * a déjà été traitée à un run précédent).
      */
-    private function finalizeSeance(Seance $seance, LoggerInterface $logger): int
+    private function finalizeSeance(Seance $seance, LoggerInterface $logger, AttendanceLifecycleService $lifecycle): int
     {
         $participantsActifs = ESBTPAttendance::where('seance_id', $seance->id)
             ->where('status', 'connected')
@@ -119,12 +120,8 @@ class FinalizeSeanceAttendances implements ShouldQueue
                 ? $attendance->last_seen_at
                 : $dateFin;
 
-            $attendance->status = 'disconnected';
-            $attendance->left_at = $leftAt;
-            if ($attendance->joined_at) {
-                $attendance->duration_minutes = (int) $attendance->joined_at->diffInMinutes($leftAt);
-            }
-            $attendance->save();
+            // #1885 : par le seul point de sortie, qui ferme aussi l'intervalle de connexion.
+            $lifecycle->disconnect($attendance, $leftAt);
             $count++;
         }
 

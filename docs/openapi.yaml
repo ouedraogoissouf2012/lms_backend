@@ -6312,6 +6312,32 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ReglagesDuDecrochage'
+    ReglagesDeLaPresence:
+      type: object
+      additionalProperties: false
+      required:
+        - seuil_pourcentage
+      properties:
+        seuil_pourcentage:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: "En pourcentage du temps de la seance passe en visio. Defaut 50."
+    ReglagesDeLaPresenceReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReglagesDeLaPresence'
     RaisonDeDecrochage:
       type: object
       additionalProperties: false
@@ -15719,6 +15745,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReglagesDuDecrochageReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Seuil absent, non entier ou hors bornes (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/suivi/presence/reglages:
+    get:
+      tags:
+        - Suivi
+      operationId: getReglagesDeLaPresence
+      summary: "Le seuil de presence par le temps en visio de l ecole (#1885)"
+      description: |
+        La part du temps de la seance qu un eleve doit passer en visio pour etre compte present
+        (cumul de ses connexions, reconnexions comprises). Rendue avec son defaut (50) quand l ecole
+        ne l a pas reglee, ou qu une valeur stockee est hors bornes. Reserve a l administration de
+        l ecole (`permission:suivi.reglages`). Dans une ecole KLASSCI, le calcul reste INDICATIF :
+        l appel se saisit dans KLASSCI, et le LMS n y ecrit aucune marque.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Le seuil en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDeLaPresenceReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Suivi
+      operationId: putReglagesDeLaPresence
+      summary: "Regler le seuil de presence de l ecole (#1885)"
+      description: |
+        Remplace le seuil sous `settings.presence`, sans toucher aux autres reglages de l ecole.
+        Bornes : 1 a 100 %. Journalise (`presence_settings_updated`, avant et apres). Indicatif
+        dans une ecole KLASSCI (aucune marque ecrite par le LMS).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglagesDeLaPresence'
+      responses:
+        '200':
+          description: "Le seuil enregistre."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDeLaPresenceReponse'
         '400':
           $ref: '#/components/responses/EtablissementInconnu'
         '401':

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Http\Controllers\API\LMS\LMSVisioController;
+use App\Services\Attendances\Presence\ReglagesDeLaPresence;
 use DateTimeImmutable;
 
 /**
@@ -47,6 +48,8 @@ final class AttendanceStatusService
      * @param  string|null  $heureFin  Scheduled séance end (ISO-8601).
      * @param  string|null  $visioStatus  Visio status ('active', 'terminee', etc.) —
      *                                    affects whether percentage appears in label.
+     * @param  int  $seuil  #1885 : le seuil de présence de l'école ({@see ReglagesDeLaPresence}). En dessous,
+     *                      « Absent » : l'élève qui n'a passé qu'une part trop faible de la séance n'est pas présent.
      * @return array{label: string, icon: string, is_late: bool, left_early: bool}
      */
     public function determine(
@@ -56,12 +59,23 @@ final class AttendanceStatusService
         ?string $heureDebut,
         ?string $heureFin,
         ?string $visioStatus = null,
+        int $seuil = ReglagesDeLaPresence::SEUIL_PAR_DEFAUT,
     ): array {
         $isLate = $this->isLateJoin($heureDebut, $joinedAt);
         $leftEarly = $this->isEarlyLeave($heureFin, $leftAt);
 
         // Percentage is the primary driver of the label
         $effectivePercentage = $percentage ?? 0;
+
+        // #1885 : sous le seuil de l'école, absent. Avant, cette part tombait sur « Présent » ⚠️.
+        if ($effectivePercentage < $seuil) {
+            return [
+                'label' => $visioStatus === 'terminee' ? "Absent ({$effectivePercentage}%)" : 'Absent',
+                'icon' => '❌',
+                'is_late' => $isLate,
+                'left_early' => $leftEarly,
+            ];
+        }
 
         if ($effectivePercentage === 100) {
             return [
@@ -81,17 +95,8 @@ final class AttendanceStatusService
             ];
         }
 
-        if ($effectivePercentage >= 50) {
-            return [
-                'label' => $this->buildPartialLabel($effectivePercentage, $isLate, $leftEarly, $visioStatus),
-                'icon' => '⚠️',
-                'is_late' => $isLate,
-                'left_early' => $leftEarly,
-            ];
-        }
-
         return [
-            'label' => $visioStatus === 'terminee' ? "Présent ({$effectivePercentage}%)" : 'Présent',
+            'label' => $this->buildPartialLabel($effectivePercentage, $isLate, $leftEarly, $visioStatus),
             'icon' => '⚠️',
             'is_late' => $isLate,
             'left_early' => $leftEarly,
@@ -142,7 +147,7 @@ final class AttendanceStatusService
     }
 
     /**
-     * Build the label for a 50-89% percentage range, combining late/leave info
+     * Build the label between the school threshold and 89%, combining late/leave info
      * + whether the visio is terminated (affects label format).
      */
     private function buildPartialLabel(

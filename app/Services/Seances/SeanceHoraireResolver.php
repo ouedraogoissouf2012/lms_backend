@@ -45,9 +45,10 @@ final class SeanceHoraireResolver
      * Ce n'est **pas** une donnée : elle ne sort jamais dans `duree_minutes`.
      * Elle borne seulement la fenêtre pendant laquelle la visio reste
      * joignable. Déclarée ici, nommée, et à un seul endroit — au lieu d'un
-     * littéral enfoui dans une charge utile.
+     * littéral enfoui dans une charge utile. #1885 : la même borne estime la fin d'une séance sans `fin_seance`
+     * pour le calcul de la présence, qui le DÉCLARE (`BaseDeLaSeance::ESTIMEE`).
      */
-    private const OUVERTURE_PAR_DEFAUT_HEURES = 2;
+    public const OUVERTURE_PAR_DEFAUT_HEURES = 2;
 
     /**
      * La durée à AFFICHER, ou `null` quand elle est inconnue.

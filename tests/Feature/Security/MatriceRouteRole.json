@@ -936,6 +936,12 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/suivi/presence/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/teacher/classes": [
         "enseignant",
         "teacher",
@@ -1556,6 +1562,12 @@
         "supradmin"
     ],
     "GET api/v1/lms/suivi/decrochage/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/lms/suivi/presence/reglages": [
         "admin",
         "administrateur",
         "superAdmin",
@@ -3633,6 +3645,12 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/lms/suivi/presence/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/pieces-a-fournir/{piece}": [
         "coordinateur",
         "coordinator",
@@ -3879,6 +3897,12 @@
         "supradmin"
     ],
     "PUT api/v1/lms/suivi/decrochage/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "PUT api/v1/lms/suivi/presence/reglages": [
         "admin",
         "administrateur",
         "superAdmin",

@@ -50,8 +50,6 @@ final class AdminUserResponseTest extends TestCase
         $response = $this->postJson('/api/users', [
             'name' => 'Nouvel Enseignant',
             'email' => 'nouvel.enseignant@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
             'role' => 'enseignant',
         ]);
 

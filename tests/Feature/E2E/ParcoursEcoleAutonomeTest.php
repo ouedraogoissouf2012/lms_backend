@@ -129,13 +129,18 @@ final class ParcoursEcoleAutonomeTest extends TestCase
     {
         foreach (['enseignant' => 'prof@ecole-demo.test', 'eleve' => 'eleve@ecole-demo.test'] as $qui => $email) {
             $this->maillon("l'admin crée le compte {$qui}", ['admin'], function () use ($qui, $email): int {
+                // #1883 : l'admin ne choisit pas le mot de passe. Sans canal de courriel (le cas de ce test), il
+                // reçoit le lien de secours ; la personne le suit et pose SON mot de passe.
                 $corps = $this->attendre($this->comme('admin')->postJson('/api/users', [
                     'name' => $qui === 'eleve' ? 'Yao Kouassi' : 'Mme Diallo',
                     'email' => $email,
-                    'password' => self::MOT_DE_PASSE,
-                    'password_confirmation' => self::MOT_DE_PASSE,
                     'role' => $qui === 'eleve' ? 'etudiant' : 'enseignant',
                 ]), 201, 'POST users');
+                $url = (string) ($corps['data']['activation_url'] ?? '');
+                $this->attendre($this->anonyme()->postJson('/api/activation', [
+                    'token' => substr($url, (int) strrpos($url, '/') + 1),
+                    'password' => self::MOT_DE_PASSE, 'password_confirmation' => self::MOT_DE_PASSE,
+                ]), 200, 'POST activation');
 
                 return (int) $corps['data']['id'];
             });

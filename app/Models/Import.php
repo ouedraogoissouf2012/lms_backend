@@ -31,6 +31,8 @@ final class Import extends Model
         'status',
         'ok_count',
         'error_count',
+        // #1883 : les liens d'activation mis en file pour les comptes créés.
+        'liens_count',
     ];
 
     /**

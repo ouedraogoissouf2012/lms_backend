@@ -189,8 +189,6 @@ final class RoleCanoniqueParLaGestionTest extends TestCase
         return [
             'name' => 'Compte '.$nom,
             'email' => $nom.'@ecole.test',
-            'password' => 'mot-de-passe-1246',
-            'password_confirmation' => 'mot-de-passe-1246',
             'role' => $role,
         ];
     }

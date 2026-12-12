@@ -2,18 +2,20 @@
 
 namespace App\Http\Controllers\API;
 
+use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureSchoolMemberOrPlatformRoute;
+use App\Http\Presenters\LienRemisEnVue;
 use App\Http\Presenters\UserListPresenter;
 use App\Http\Requests\CreateUserRequest;
 use App\Http\Requests\DeleteUserRequest;
 use App\Http\Requests\ListUsersRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Models\User;
+use App\Services\User\CreationDeCompte;
 use App\Services\User\UserDeletionService;
 use App\Services\User\UserListService;
 use Illuminate\Http\JsonResponse;
-use InvalidArgumentException;
 
 /**
  * AdminController — User management and administration
@@ -26,9 +28,12 @@ class AdminController extends Controller
 {
     /**
      * POST /api/users
-     * Créer un nouvel utilisateur (admin only)
+     * Créer un compte dans l'école de l'acteur (#1625), sans mot de passe (#1883).
+     *
+     * Le compte naît en attente et reçoit son lien d'activation ({@see CreationDeCompte}). La réponse dit à qui il part
+     * et où en est l'envoi ; le lien de secours n'en sort qu'à la règle de {@see LienRemisEnVue}.
      */
-    public function createUser(CreateUserRequest $request): JsonResponse
+    public function createUser(CreateUserRequest $request, CreationDeCompte $creation, LienRemisEnVue $vue): JsonResponse
     {
         // #1181 : le compte naît dans l'établissement de l'ACTEUR, écrit ici et non
         // laissé au tenant. Un acteur sans établissement reçoit un refus propre,
@@ -38,14 +43,15 @@ class AdminController extends Controller
             return $this->errorResponse(EnsureSchoolMemberOrPlatformRoute::MESSAGE, 403, reason: EnsureSchoolMemberOrPlatformRoute::REASON);
         }
 
-        $data = $request->validated();
-        $data['password'] = bcrypt(self::validatedPassword($data));
-        $data['institution_id'] = $acteur->institution_id;
+        try {
+            $remis = $creation->creer($acteur->institution_id, $request->donneesDuCompte());
+        } catch (BusinessException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statutHttp());
+        }
 
-        $user = User::create($data);
-        $user->load('institution');
+        $compte = $remis->compte->load('institution');
 
-        return $this->successResponse($user, 'Utilisateur créé avec succès', 201);
+        return $this->successResponse($compte->toArray() + $vue->de($remis, $acteur), 'Utilisateur créé avec succès', 201);
     }
 
     /**
@@ -102,17 +108,5 @@ class AdminController extends Controller
             200,
             ['counts' => $users->counts($actor)],
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function validatedPassword(array $data): string
-    {
-        if (! isset($data['password']) || ! is_string($data['password'])) {
-            throw new InvalidArgumentException('Validated password must be a string.');
-        }
-
-        return $data['password'];
     }
 }

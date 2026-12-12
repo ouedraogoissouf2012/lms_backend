@@ -29,7 +29,7 @@ final class UserListService
      *
      * @var list<string>
      */
-    private const PROJECTION = ['id', 'name', 'email', 'role', 'klassci_id', 'created_at'];
+    private const PROJECTION = ['id', 'name', 'email', 'role', 'klassci_id', 'created_at', 'activation_en_attente'];
 
     /**
      * @param  array<string, mixed>  $filters

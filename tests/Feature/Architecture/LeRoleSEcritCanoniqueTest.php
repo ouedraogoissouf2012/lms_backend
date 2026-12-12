@@ -40,6 +40,8 @@ final class LeRoleSEcritCanoniqueTest extends TestCase
         // `KlassciRoleSanitizer::forNewUser` rend `$role?->value`, ou `superAdmin`.
         "app/Services/Klassci/Auth/KlassciUserSynchronizer.php  'role' => \$klassciRole",
         'app/Services/SchoolRegistration/SchoolRequestDecisionService.php  ->role = Role::SuperAdmin->value',
+        // #1883 : la valeur VALIDÉE de `CreateUserRequest`, déjà canonique (`EcritLeRoleCanonique`).
+        "app/Services/User/CreationDeCompte.php  'role' => \$donnees['role'",
         'app/Services/Sync/Classes/ClasseStudentsSynchronizer.php  \'role\' => Role::Etudiant->value',
     ];
 
@@ -51,6 +53,8 @@ final class LeRoleSEcritCanoniqueTest extends TestCase
         "app/Http/Presenters/IdentiteDuCompte.php  'role' => \$compte->role",
         "app/Http/Presenters/UserListPresenter.php  'role' => \$user->role",
         "app/Http/Requests/CreateUserRequest.php  'role' => ['required'",
+        // #1883 : la lecture typée des données validées, passée à `CreationDeCompte`.
+        "app/Http/Requests/CreateUserRequest.php  'role' => \$texte",
         "app/Http/Requests/ListUsersRequest.php  'role' => ['sometimes'",
         "app/Http/Requests/UpdateUserRequest.php  'role' => ['sometimes'",
         "app/Services/Auth/LocalLmsAuthenticator.php  'role' => \$user->role",

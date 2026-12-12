@@ -17,17 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 trait TraiteUneDemandeDOuverture
 {
-    /** Brevo, tel que le user le pose dans Dokploy. */
-    private function brancherLeCanal(): void
-    {
-        config([
-            'mail.default' => 'smtp',
-            'mail.mailers.smtp.host' => 'smtp-relay.brevo.com',
-            'mail.mailers.smtp.username' => 'compte@brevo.test',
-            'mail.from.address' => 'ne-pas-repondre@lms.test',
-            'activation.url_front' => 'https://lms.test',
-        ]);
-    }
+    use BrancheLeCanalDeCourriel;
 
     /** @return TestResponse<Response> */
     private function valider(SchoolRegistrationRequest $demande): TestResponse

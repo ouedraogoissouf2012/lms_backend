@@ -94,8 +94,6 @@ final class CreationDeCompteParLaGestionTest extends TestCase
         return [
             'name' => 'Compte '.$nom,
             'email' => $nom.'@ecole.test',
-            'password' => 'mot-de-passe-1181',
-            'password_confirmation' => 'mot-de-passe-1181',
             'role' => 'enseignant',
         ];
     }

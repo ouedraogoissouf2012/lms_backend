@@ -29,7 +29,8 @@ final class LocalDefinitionDuMotDePasse implements DefinitionDuMotDePasse
     public function definir(User $cible, string $motDePasse): void
     {
         $this->db->transaction(function () use ($cible, $motDePasse): void {
-            $cible->forceFill(['password' => $this->hash->make($motDePasse)])->save();
+            // #1883 : un mot de passe posé par l'administration sort aussi le compte de l'attente.
+            $cible->forceFill(['password' => $this->hash->make($motDePasse), 'activation_en_attente' => false])->save();
             $cible->tokens()->delete();
         });
 

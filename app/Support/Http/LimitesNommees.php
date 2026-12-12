@@ -47,6 +47,9 @@ final class LimitesNommees
         'consentement-visio' => [10, 'compte'],
         // #1275 : l'administration définit un mot de passe, rarement ; une rafale est suspecte.
         'mot-de-passe-defini' => [10, 'compte'],
+        // #1883 : la gestion renvoie un lien d'activation, rarement ; une rafale est suspecte. La boîte de la personne
+        // est protégée à part, par compte (`activation.renvoi_intervalle_minutes`).
+        'lien-activation-renvoye' => [5, 'compte'],
         // #1667 : un compte change son mot de passe, rarement ; la vérification de l'actuel ne doit pas servir à le deviner.
         'mot-de-passe-change' => [5, 'compte'],
         'profil-modifie' => [20, 'compte'],

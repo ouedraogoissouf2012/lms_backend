@@ -49,6 +49,8 @@ final class ActivationController extends Controller
         // Le cast `hashed` du modèle chiffre la valeur : on ne la hache pas ici,
         // sous peine de double empreinte.
         $user->password = $request->motDePasse();
+        // #1883 : un mot de passe posé par SON lien (activation ou réinitialisation) active le compte.
+        $user->activation_en_attente = false;
         $user->save();
 
         return $this->successResponse(null, 'Votre mot de passe est enregistré. Vous pouvez vous connecter.');

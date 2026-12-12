@@ -7,6 +7,7 @@ use App\Http\Controllers\API\ConfigurationController;
 use App\Http\Controllers\API\InscriptionParCodeController;
 use App\Http\Controllers\API\InstitutionDirectoryController;
 use App\Http\Controllers\API\IntegrationController;
+use App\Http\Controllers\API\LienDActivationController;
 use App\Http\Controllers\API\LMS\LMSDocumentsController;
 use App\Http\Controllers\API\MonCompteController;
 use App\Http\Controllers\API\MotDePasseDuCompteController;
@@ -208,6 +209,9 @@ Route::middleware(['auth:sanctum', 'klassci.sync', 'permission:comptes.gerer'])-
     // refusé : définir un mot de passe, c'est pouvoir se connecter à la place du compte).
     Route::put('users/{user}/password', [MotDePasseDuCompteController::class, 'definir'])
         ->middleware(['permission:comptes.mot_de_passe', 'throttle:mot-de-passe-defini']);
+    // #1883 : renvoyer le lien d'activation d'un compte en attente (l'ancien lien cesse de valoir).
+    Route::post('users/{user}/activation-link', [LienDActivationController::class, 'renvoyer'])
+        ->middleware('throttle:lien-activation-renvoye');
 });
 
 // ============================================

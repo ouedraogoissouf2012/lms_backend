@@ -53,6 +53,8 @@ final class UserListPresenter
             'role' => $user->role,
             'klassci_id' => $user->klassci_id,
             'created_at' => $user->created_at?->toIso8601String(),
+            // #1883 : le compte attend son activation ; l'écran propose « Renvoyer le lien ».
+            'activation_en_attente' => $user->activation_en_attente,
         ];
     }
 }

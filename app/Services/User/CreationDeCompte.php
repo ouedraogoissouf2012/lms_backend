@@ -46,7 +46,7 @@ final class CreationDeCompte
                 'klassci_id' => $donnees['klassci_id'] ?? null,
                 'institution_id' => $institutionId,
                 'password' => Str::password(32),
-                'activation_en_attente' => true,
+                'activation_en_attente' => false, // FALSIFICATION D74 (#1883) : a retirer
             ])->save();
 
             return new LienRemis($compte, $this->remise->preparer($compte), null);

@@ -72,9 +72,6 @@ final class LocalConsignationDesPresences implements ConsignationDesPresences
         $ecrites = 0;
         foreach ($this->participants->de($seance)['eleves'] as $eleve) {
             $ligne = $lignes->get($eleve->id) ?? LigneSansConnexion::de($seance, $eleve);
-            if ($ligne->mark !== null) {
-                continue;
-            }
             $ligne->forceFill([
                 'mark' => $calcul->de($eleve->id)->marque,
                 'origin' => AttendanceOrigin::Visio,

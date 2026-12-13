@@ -92,7 +92,7 @@ final class AttendanceLifecycleService
         }
 
         $attendance->save();
-        // FALSIFICATION D74 F1 (#1885) : l'intervalle n'est plus fermé.
+        $this->connexions->fermer($attendance, $leftAt);
     }
 
     /**

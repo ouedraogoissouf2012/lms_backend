@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\EtatDeLEnvoi;
+use App\Enums\RaisonDuLien;
 use App\Models\Institution;
 use App\Models\User;
 use App\Notifications\LienDActivationDuCompte;
@@ -51,7 +52,12 @@ use Throwable;
  * - Dernier essai épuisé (`failed`) → `echec`. Entre deux essais, l'état reste `en_file`.
  *
  * `jetonId` est `null` pour une tâche mise en file avant #1882 : sa charge ne porte pas la propriété, que
- * `SerializesModels::__unserialize()` laisse alors NON INITIALISÉE. {@see self::jeton()} la lit par `isset`.
+ * `SerializesModels::__unserialize()` laisse alors NON INITIALISÉE. {@see self::jeton()} la lit par `isset`. Même
+ * règle pour `raison` (#1883), lue par {@see self::raisonLue()} : `ouverture_ecole` par défaut.
+ *
+ * ## Un titulaire, ou tout compte créé par l'école (#1883)
+ *
+ * La tâche sert les deux : la raison ne choisit que le texte du courriel.
  */
 final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
 {
@@ -73,6 +79,7 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
         public readonly int $institutionId,
         public readonly string $lien,
         public readonly ?int $jetonId = null,
+        public readonly ?RaisonDuLien $raison = null,
     ) {
         $this->onQueue('high');
     }
@@ -91,7 +98,7 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
             return;
         }
 
-        $titulaire->notify(new LienDActivationDuCompte($this->lien, $ecole, UsageDuJeton::joursDActivation()));
+        $titulaire->notify(new LienDActivationDuCompte($this->lien, $ecole, UsageDuJeton::joursDActivation(), $this->raisonLue(), $titulaire->asRoleEnum()));
         $suivi->poser($this->jeton(), EtatDeLEnvoi::Envoye);
     }
 
@@ -111,5 +118,11 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
     private function jeton(): ?int
     {
         return isset($this->jetonId) ? $this->jetonId : null;
+    }
+
+    /** #1883 : une charge d'avant n'a pas de raison ; elle ne servait qu'aux titulaires d'école. */
+    private function raisonLue(): RaisonDuLien
+    {
+        return isset($this->raison) ? $this->raison : RaisonDuLien::OuvertureDEcole;
     }
 }

@@ -40,17 +40,23 @@ final class LeRoleSEcritCanoniqueTest extends TestCase
         // `KlassciRoleSanitizer::forNewUser` rend `$role?->value`, ou `superAdmin`.
         "app/Services/Klassci/Auth/KlassciUserSynchronizer.php  'role' => \$klassciRole",
         'app/Services/SchoolRegistration/SchoolRequestDecisionService.php  ->role = Role::SuperAdmin->value',
+        // #1883 : la valeur VALIDÉE de `CreateUserRequest`, déjà canonique (`EcritLeRoleCanonique`).
+        "app/Services/User/CreationDeCompte.php  'role' => \$donnees['role'",
         'app/Services/Sync/Classes/ClasseStudentsSynchronizer.php  \'role\' => Role::Etudiant->value',
     ];
 
     /** Les occurrences qui n'écrivent pas de compte : réponses, journaux, règles, Jitsi. */
     private const NON_ECRITURES = [
+        // #1883 : l'aperçu de la page d'activation dit le rôle du compte que le lien ouvre ; il le lit, sans l'écrire.
+        "app/Http/Controllers/API/ActivationController.php  'role' => \$titulaire->role",
         "app/Http/Middleware/EnsurePlatformSupradmin.php  'role' => \$user->role",
         "app/Http/Presenters/AuthResponsePresenter.php  'role' => \$user->role",
         // #1536 : le bloc d'identité des trois réponses de connexion et de `/auth/me`.
         "app/Http/Presenters/IdentiteDuCompte.php  'role' => \$compte->role",
         "app/Http/Presenters/UserListPresenter.php  'role' => \$user->role",
         "app/Http/Requests/CreateUserRequest.php  'role' => ['required'",
+        // #1883 : la lecture typée des données validées, passée à `CreationDeCompte`.
+        "app/Http/Requests/CreateUserRequest.php  'role' => \$texte",
         "app/Http/Requests/ListUsersRequest.php  'role' => ['sometimes'",
         "app/Http/Requests/UpdateUserRequest.php  'role' => ['sometimes'",
         "app/Services/Auth/LocalLmsAuthenticator.php  'role' => \$user->role",

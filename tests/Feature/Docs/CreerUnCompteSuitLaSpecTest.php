@@ -82,13 +82,15 @@ final class CreerUnCompteSuitLaSpecTest extends TestCase
         $this->assertMatchesOpenApiResponse($reponse, self::CHEMIN, 'post');
     }
 
-    public function test_422_un_mot_de_passe_trop_court_ou_non_confirme(): void
+    /** #1883 : l'école ne choisit jamais le mot de passe d'autrui ; en envoyer un est refusé, rien n'est créé. */
+    public function test_422_un_mot_de_passe_choisi_par_l_ecole_est_refuse(): void
     {
-        $compte = ['password' => 'court', 'password_confirmation' => 'autre'] + $this->compte('etudiant');
+        $compte = ['password' => 'MotDePasse1!', 'password_confirmation' => 'MotDePasse1!'] + $this->compte('etudiant');
 
         $reponse = $this->asTenant($this->membre($this->ecole(), 'admin'))->postJson('/api'.self::CHEMIN, $compte);
 
-        $reponse->assertUnprocessable()->assertJsonValidationErrors('password');
+        $reponse->assertUnprocessable()->assertJsonValidationErrors(['password', 'password_confirmation']);
+        self::assertFalse(User::withoutGlobalScopes()->where('email', $compte['email'])->exists(), 'Aucun compte créé.');
         $this->assertMatchesOpenApiResponse($reponse, self::CHEMIN, 'post');
     }
 
@@ -118,8 +120,6 @@ final class CreerUnCompteSuitLaSpecTest extends TestCase
         return [
             'name' => 'Compte Démo',
             'email' => 'compte.'.$role.'@demo.test',
-            'password' => 'MotDePasse1!',
-            'password_confirmation' => 'MotDePasse1!',
             'role' => $role,
         ];
     }

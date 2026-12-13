@@ -14,7 +14,7 @@ Un jeton = un lien = un envoi. La demande d'ouverture validée **désigne** son 
 
 | Transition | Écrite par | Quand |
 |---|---|---|
-| → `en_file` | `AnnonceDuLienDActivation` | à la validation, AVANT la mise en file, seulement si le canal de courriel existe |
+| → `en_file` | `AnnonceDuLienDActivation`, devenu `RemiseDuLienDActivation::annoncer()` (#1883) | à la validation, AVANT la mise en file, seulement si le canal de courriel existe |
 | `en_file` → `envoye` | `EnvoyerLeLienDActivation::handle` | le relais SMTP a ACCEPTÉ le courriel |
 | `en_file` → `echec` | `EnvoyerLeLienDActivation::handle` | titulaire ou école introuvable : un nouvel essai n'y changerait rien |
 | `en_file` → `echec` | `EnvoyerLeLienDActivation::failed` | le dernier des trois essais a échoué |

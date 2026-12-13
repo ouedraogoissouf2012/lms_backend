@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\SchoolRegistration;
 
 use App\Enums\InstitutionMode;
+use App\Enums\RaisonDuLien;
 use App\Enums\Role;
 use App\Enums\SchoolRequestStatus;
 use App\Exceptions\BusinessException;
@@ -12,9 +13,8 @@ use App\Models\Institution;
 use App\Models\SchoolRegistrationRequest;
 use App\Models\User;
 use App\Rules\UniqueEmailInInstitution;
-use App\Services\Activation\ActivationLinkBuilder;
-use App\Services\Activation\ActivationTokenService;
-use App\Services\Activation\UsageDuJeton;
+use App\Services\Activation\LienDActivationPrepare;
+use App\Services\Activation\RemiseDuLienDActivation;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
@@ -75,10 +75,8 @@ final class SchoolRequestDecisionService
 {
     public function __construct(
         private readonly ConnectionInterface $db,
-        private readonly ActivationTokenService $activations,
-        private readonly ActivationLinkBuilder $liens,
         private readonly LoggerInterface $logger,
-        private readonly AnnonceDuLienDActivation $annonce,
+        private readonly RemiseDuLienDActivation $remise,
     ) {}
 
     /**
@@ -107,13 +105,12 @@ final class SchoolRequestDecisionService
             // Le lien est bâti DANS la transaction : si l'adresse du front
             // manque, rien n'est écrit. Remettre un lien mort laisserait une
             // école sans accès et une demande marquée validée.
-            $jeton = $this->activations->emettre($proprietaire, UsageDuJeton::Activation);
-            $activation = $this->liens->pour($jeton->clair);
+            $lien = $this->remise->preparer($proprietaire);
 
             $demande->statut = SchoolRequestStatus::Validee;
             $demande->institution_id = $this->cle($institution);
             // #1882 : la demande désigne LE jeton de son lien, dont l'envoi se lit ensuite.
-            $demande->activation_token_id = $jeton->id;
+            $demande->activation_token_id = $lien->jetonId;
             $demande->decide_par_user_id = $this->cle($decideur);
             $demande->decide_le = now();
             $demande->save();
@@ -124,7 +121,7 @@ final class SchoolRequestDecisionService
                 'decide_par' => $decideur->getKey(),
             ]);
 
-            return new EcoleOuverte($institution, $proprietaire, $activation, $jeton->id);
+            return new EcoleOuverte($institution, $proprietaire, $lien->url, $lien->jetonId);
         });
 
         // `transaction()` rend `mixed` : on RESTREINT, comme le fait déjà
@@ -135,7 +132,13 @@ final class SchoolRequestDecisionService
         }
 
         // #1620 : APRÈS la transaction, le lien part aussi au titulaire, quand le canal existe.
-        return new EcoleOuverte($ouverte->institution, $ouverte->proprietaire, $ouverte->lienActivation, $ouverte->jetonId, $this->annonce->annoncer($ouverte));
+        $adresse = $this->remise->annoncer(
+            $ouverte->proprietaire,
+            new LienDActivationPrepare($ouverte->jetonId, $ouverte->lienActivation),
+            RaisonDuLien::OuvertureDEcole,
+        );
+
+        return new EcoleOuverte($ouverte->institution, $ouverte->proprietaire, $ouverte->lienActivation, $ouverte->jetonId, $adresse);
     }
 
     /**
@@ -188,6 +191,8 @@ final class SchoolRequestDecisionService
         // Secret que personne ne connaît : il ne sert qu'à ne jamais laisser la
         // colonne vide. Le titulaire posera le sien via le lien d'activation.
         $proprietaire->password = Str::password(32);
+        // #1883 : en attente jusqu'à ce lien.
+        $proprietaire->activation_en_attente = true;
         $proprietaire->save();
 
         return $proprietaire;

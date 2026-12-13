@@ -96,6 +96,21 @@ enum Role: string
     }
 
     /**
+     * Le nom du rôle tel qu'un courriel le dit à la personne (#1883 : « votre compte enseignant »). Il vit ici, dans
+     * LA table des rôles (#1198), et non dans l'appelant : un rôle ajouté reçoit son libellé au même endroit.
+     */
+    public function libelle(): string
+    {
+        return match ($this) {
+            self::Etudiant => 'élève',
+            self::Enseignant => 'enseignant',
+            self::Coordinateur => 'coordinateur',
+            self::Admin, self::SuperAdmin => 'administrateur',
+            self::Supradmin => 'gestionnaire de la plateforme',
+        };
+    }
+
+    /**
      * Hiérarchie de permissivité (1 = moins permissif, 5 = le plus).
      * Utilisée par `EnsureKlassciSync` pour qualifier les findings de
      * divergence de rôle (cf. issue #34 / PR #118).

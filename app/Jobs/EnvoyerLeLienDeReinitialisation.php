@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Jobs;
 
+use App\Enums\RaisonDuLien;
 use App\Models\ActivationToken;
 use App\Models\User;
 use App\Notifications\LienDeReinitialisationDuMotDePasse;
 use App\Services\Activation\ActivationLinkBuilder;
 use App\Services\Activation\ActivationTokenService;
+use App\Services\Activation\RemiseDuLienDActivation;
 use App\Services\Activation\UsageDuJeton;
 use App\Support\Logging\CaughtExceptionLog;
 use Illuminate\Bus\Queueable;
@@ -46,6 +48,13 @@ use Throwable;
  * (surveillé par `queue:healthcheck`) ; le titulaire peut redemander après l'intervalle.
  *
  * Aucun tenant n'est posé : la seule lecture d'école est celle du compte, filtrée explicitement.
+ *
+ * ## Un compte en attente reçoit un lien d'ACTIVATION (#1883)
+ *
+ * Un compte créé par l'école et jamais activé n'a pas de mot de passe à réinitialiser : il reçoit un nouveau lien
+ * d'activation (`RemiseDuLienDActivation`), suivi (#1882) et réessayé par sa propre tâche. La connexion d'un tel compte
+ * répond « identifiants invalides », sans rien révéler : c'est par ici que la personne qui a perdu son courriel
+ * retrouve un lien, seule, et la réponse à la demande reste la même.
  */
 final class EnvoyerLeLienDeReinitialisation implements ShouldQueue
 {
@@ -66,7 +75,7 @@ final class EnvoyerLeLienDeReinitialisation implements ShouldQueue
         $this->onQueue('high');
     }
 
-    public function handle(ActivationTokenService $jetons, ActivationLinkBuilder $liens): void
+    public function handle(ActivationTokenService $jetons, ActivationLinkBuilder $liens, RemiseDuLienDActivation $remise): void
     {
         $compte = User::query()->withoutGlobalScope('institution')
             ->where('institution_id', $this->institutionId)
@@ -74,6 +83,14 @@ final class EnvoyerLeLienDeReinitialisation implements ShouldQueue
             ->first();
 
         if (! $compte instanceof User || $this->lienRecent($compte)) {
+            return;
+        }
+
+        // #1883 : un compte EN ATTENTE n'a jamais eu de mot de passe ; il reçoit un nouveau lien d'ACTIVATION, l'ancien
+        // cesse de valoir. Même anti-bombardement, même réponse neutre à la demande.
+        if ($compte->activation_en_attente) {
+            $remise->annoncer($compte, $remise->preparer($compte), RaisonDuLien::CompteCree);
+
             return;
         }
 

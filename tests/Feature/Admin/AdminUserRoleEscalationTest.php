@@ -49,8 +49,6 @@ final class AdminUserRoleEscalationTest extends TestCase
         $response = $this->postJson('/api/users', [
             'name' => 'Pirate',
             'email' => 'pirate@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
             'role' => 'superAdmin',
         ]);
 
@@ -64,8 +62,6 @@ final class AdminUserRoleEscalationTest extends TestCase
         $response = $this->postJson('/api/users', [
             'name' => 'Pair',
             'email' => 'pair@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
             'role' => 'coordinateur',
         ]);
 
@@ -90,8 +86,6 @@ final class AdminUserRoleEscalationTest extends TestCase
         $response = $this->postJson('/api/users', [
             'name' => 'Nouvel Enseignant',
             'email' => 'enseignant@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
             'role' => 'enseignant',
         ]);
 

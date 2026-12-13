@@ -71,8 +71,6 @@ final class AdminUserEmailUniquenessTest extends TestCase
         return array_merge([
             'name' => 'Vacataire Partagé',
             'email' => 'vacataire@example.test',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
             'role' => 'enseignant',
         ], $overrides);
     }

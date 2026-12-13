@@ -29,4 +29,10 @@ final class SuiviDeLEnvoi
             'envoi_le' => now(),
         ]);
     }
+
+    /** #1883 : l'état de l'envoi d'un jeton, relu en base ; seuls l'identifiant et l'envoi sont lus. */
+    public function lire(int $jetonId): ?ActivationToken
+    {
+        return ActivationToken::query()->select(['id', 'envoi', 'envoi_le'])->find($jetonId);
+    }
 }

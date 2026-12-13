@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace App\Services\Import;
 
 use App\Enums\ImportRowStatus;
+use App\Enums\RaisonDuLien;
 use App\Enums\Role;
+use App\Exceptions\BusinessException;
 use App\Models\Import;
 use App\Models\ImportRow;
 use App\Models\User;
+use App\Services\Activation\RemiseDuLienDActivation;
 use App\Services\Enrollment\StudentEnrolmentService;
 use App\Services\Import\Fields\RoleField;
 use Illuminate\Support\Str;
+use Psr\Log\LoggerInterface;
 
 /**
  * Exécution d'un import confirmé (#718).
@@ -47,9 +51,14 @@ use Illuminate\Support\Str;
  */
 final class ImportApplyService
 {
+    /** #1883 : les liens d'activation mis en file pendant l'import en cours ; remis à zéro par {@see self::apply()}. */
+    private int $liensEnFile = 0;
+
     public function __construct(
         private readonly RoleField $roles,
         private readonly StudentEnrolmentService $enrolments,
+        private readonly RemiseDuLienDActivation $remise,
+        private readonly LoggerInterface $logger,
     ) {}
 
     public function apply(Import $import): void
@@ -58,6 +67,7 @@ final class ImportApplyService
 
         $ceiling = $import->user?->asRoleEnum() ?? Role::Etudiant;
         $refused = 0;
+        $this->liensEnFile = 0;
 
         foreach ($import->rows()->where('status', ImportRowStatus::Ok->value)->get() as $row) {
             if (! $this->upsertStudent($import, $row, $ceiling)) {
@@ -72,6 +82,7 @@ final class ImportApplyService
             'status' => Import::STATUS_DONE,
             'ok_count' => max(0, (int) $import->ok_count - $refused),
             'error_count' => (int) $import->error_count + $refused,
+            'liens_count' => $this->liensEnFile,
         ]);
     }
 
@@ -167,13 +178,45 @@ final class ImportApplyService
             return $existing;
         }
 
-        return User::query()->create([
+        // #1883 : aucun mot de passe n'est fixé par l'import. Le compte naît EN ATTENTE, avec un secret que personne
+        // ne connaît, et reçoit son lien d'activation s'il a une adresse.
+        $compte = new User;
+        $compte->forceFill([
             'institution_id' => $import->institution_id,
             'name' => trim($prenom.' '.$nom),
             'email' => $email !== '' ? $email : null,
             'phone' => $phone !== '' ? $phone : null,
-            'password' => Str::password(16),
+            'password' => Str::password(32),
             'role' => $role,
-        ]);
+            'activation_en_attente' => true,
+        ])->save();
+
+        $this->remettreLeLien($compte);
+
+        return $compte;
+    }
+
+    /**
+     * #1883 : le lien part par la file (`high`, une tâche par compte, réessayée et suivie, #1882), jamais en rafale
+     * synchrone. Sans adresse ou sans canal, rien ne part : la gestion lui remettra un lien par « Renvoyer le lien ».
+     *
+     * Sans adresse du front (`ACTIVATION_URL_FRONT`), aucun lien n'est utilisable : le compte reste en attente et
+     * l'import continue. Arrêter l'import ici laisserait des comptes créés et le reste du fichier non traité.
+     */
+    private function remettreLeLien(User $compte): void
+    {
+        try {
+            $lien = $this->remise->preparer($compte);
+        } catch (BusinessException) {
+            $this->logger->warning('Import : lien d\'activation non émis, adresse du front absente', [
+                'institution_id' => $compte->institution_id,
+            ]);
+
+            return;
+        }
+
+        if ($this->remise->annoncer($compte, $lien, RaisonDuLien::CompteCree) !== null) {
+            $this->liensEnFile++;
+        }
     }
 }

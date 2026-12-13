@@ -1885,6 +1885,7 @@
         "supradmin"
     ],
     "POST api/activation": "*",
+    "POST api/activation/apercu": "*",
     "POST api/admin/institutions": [
         "supradmin"
     ],
@@ -2655,7 +2656,16 @@
         "superAdmin",
         "supradmin"
     ],
+    "POST api/users/{user}/activation-link": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/activation": "*",
+    "POST api/v1/activation/apercu": "*",
     "POST api/v1/admin/institutions": [
         "supradmin"
     ],
@@ -3419,6 +3429,14 @@
         "supradmin"
     ],
     "POST api/v1/users": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "POST api/v1/users/{user}/activation-link": [
         "coordinateur",
         "coordinator",
         "admin",

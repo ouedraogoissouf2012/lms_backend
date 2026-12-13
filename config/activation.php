@@ -69,4 +69,16 @@ return [
 
     'reinitialisation_intervalle_minutes' => (int) env('ACTIVATION_REINITIALISATION_INTERVALLE_MINUTES', 2),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Renvoi du lien d'activation (#1883)
+    |--------------------------------------------------------------------------
+    |
+    | « Renvoyer le lien » par la gestion : un jeton émis pour ce compte depuis
+    | moins longtemps suffit, et le renvoi est refusé (429). La limite de la
+    | route borne l'acteur ; celle-ci protège la boîte de la personne.
+    |
+    */
+    'renvoi_intervalle_minutes' => (int) env('ACTIVATION_RENVOI_INTERVALLE_MINUTES', 2),
+
 ];

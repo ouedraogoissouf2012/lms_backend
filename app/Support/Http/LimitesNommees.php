@@ -34,6 +34,8 @@ final class LimitesNommees
         'connexion' => [10, 'ip'],
         'mot-de-passe' => [5, 'ip'],
         'activation' => [5, 'ip'],
+        // #1883 : l'aperçu de la page d'activation, lu une fois à l'ouverture du lien. Un essai de jeton chaque fois : borné.
+        'activation-apercu' => [10, 'ip'],
         'diapositives' => [120, 'ip'],
         'video' => [240, 'ip'],
         'webhook-visio' => [60, 'ip'],
@@ -47,6 +49,9 @@ final class LimitesNommees
         'consentement-visio' => [10, 'compte'],
         // #1275 : l'administration définit un mot de passe, rarement ; une rafale est suspecte.
         'mot-de-passe-defini' => [10, 'compte'],
+        // #1883 : la gestion renvoie un lien d'activation, rarement ; une rafale est suspecte. La boîte de la personne
+        // est protégée à part, par compte (`activation.renvoi_intervalle_minutes`).
+        'lien-activation-renvoye' => [5, 'compte'],
         // #1667 : un compte change son mot de passe, rarement ; la vérification de l'actuel ne doit pas servir à le deviner.
         'mot-de-passe-change' => [5, 'compte'],
         'profil-modifie' => [20, 'compte'],

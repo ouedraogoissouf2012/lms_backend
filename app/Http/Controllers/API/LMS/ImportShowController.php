@@ -27,6 +27,8 @@ final class ImportShowController extends AuthenticatedController
                 'counts' => [
                     'ok' => $import->ok_count,
                     'error' => $import->error_count,
+                    // #1883 : les liens d'activation mis en file pour les comptes créés.
+                    'liens' => $import->liens_count,
                 ],
                 'rows' => $import->rows->map(static fn ($row): array => [
                     'line' => $row->line,

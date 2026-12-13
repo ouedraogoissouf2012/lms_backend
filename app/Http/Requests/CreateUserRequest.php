@@ -20,6 +20,11 @@ use Illuminate\Foundation\Http\FormRequest;
  * décide QUEL rôle il peut assigner (jamais égal ou supérieur au sien). Sans elle,
  * un coordinateur pouvait créer un `superAdmin` — escalade verticale.
  *
+ * ## Aucun mot de passe (#1883)
+ * `password` et `password_confirmation` sont REFUSÉS (422) : le compte naît en attente et la personne choisit son
+ * mot de passe par son lien d'activation. Les accepter pour les ignorer laisserait croire à l'écran qu'il a fixé un
+ * mot de passe.
+ *
  * ## Rôle écrit sous sa valeur canonique (#1246)
  * Un alias reçu (`teacher`…) est remplacé par sa valeur canonique avant la validation :
  * {@see EcritLeRoleCanonique}.
@@ -52,9 +57,29 @@ final class CreateUserRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', UniqueEmailInInstitution::forCreationBy($actor)],
-            'password' => 'required|string|min:8|confirmed',
+            // #1883 : l'école ne choisit JAMAIS le mot de passe d'autrui. Le compte s'active par un lien.
+            'password' => 'prohibited',
+            'password_confirmation' => 'prohibited',
             'role' => ['required', 'string', new AssignableRole($actor)],
             'klassci_id' => 'nullable|integer',
+        ];
+    }
+
+    /**
+     * Les données VALIDÉES du compte, typées (le rôle y est déjà canonique, #1246).
+     *
+     * @return array{name: string, email: string, role: string, klassci_id: int|null}
+     */
+    public function donneesDuCompte(): array
+    {
+        $texte = fn (string $cle): string => is_string($valeur = $this->validated($cle)) ? $valeur : '';
+        $klassciId = $this->validated('klassci_id');
+
+        return [
+            'name' => $texte('name'),
+            'email' => $texte('email'),
+            'role' => $texte('role'),
+            'klassci_id' => is_int($klassciId) || is_numeric($klassciId) ? (int) $klassciId : null,
         ];
     }
 
@@ -68,8 +93,8 @@ final class CreateUserRequest extends FormRequest
             'email.required' => 'L\'email est obligatoire.',
             // Pas de clé `email.unique` : le message vient désormais de la règle
             // UniqueEmailInInstitution, qui distingue compte actif et compte supprimé.
-            'password.required' => 'Le mot de passe est obligatoire.',
-            'password.confirmed' => 'Les mots de passe ne correspondent pas.',
+            'password.prohibited' => 'Le mot de passe n\'est pas choisi ici : la personne le choisit en activant son compte par le lien reçu.',
+            'password_confirmation.prohibited' => 'Le mot de passe n\'est pas choisi ici : la personne le choisit en activant son compte par le lien reçu.',
             'role.in' => 'Le rôle sélectionné est invalide.',
         ];
     }

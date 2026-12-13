@@ -70,6 +70,7 @@ class Seance extends Model implements MirroredFromKlassci
         'visio_active' => 'boolean',
         'visio_started_at' => 'datetime',
         'visio_ended_at' => 'datetime',
+        'presences_consignees_at' => 'datetime', // #1885 : présences calculées écrites, une fois (finalisation)
         'is_active' => 'boolean',
         'archived_at' => 'datetime',
         'date_seance' => 'datetime',

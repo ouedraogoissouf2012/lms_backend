@@ -48,10 +48,6 @@ final class RenvoiDuLienDActivation
         // Invalider l'ancien jeton et émettre le nouveau : les deux, ou aucun.
         $lien = $this->db->transaction(fn (): LienDActivationPrepare => $this->remise->preparer($compte));
 
-        if (! $lien instanceof LienDActivationPrepare) {
-            throw new BusinessException('Renvoi du lien interrompu.', 500);
-        }
-
         return new LienRemis($compte, $lien, $this->remise->annoncer($compte, $lien, RaisonDuLien::CompteCree));
     }
 

@@ -52,11 +52,6 @@ final class CreationDeCompte
             return new LienRemis($compte, $this->remise->preparer($compte), null);
         });
 
-        // `transaction()` rend `mixed` : on RESTREINT au lieu de supposer.
-        if (! $cree instanceof LienRemis) {
-            throw new BusinessException('Création du compte interrompue.', 500);
-        }
-
         return new LienRemis($cree->compte, $cree->lien, $this->remise->annoncer($cree->compte, $cree->lien, RaisonDuLien::CompteCree));
     }
 }

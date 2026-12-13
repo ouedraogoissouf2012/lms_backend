@@ -59,12 +59,6 @@ final class LienDActivationDuCompte extends Notification
 
     private function libelleDuRole(): string
     {
-        return match ($this->role) {
-            Role::Etudiant => 'élève',
-            Role::Enseignant => 'enseignant',
-            Role::Coordinateur => 'coordinateur',
-            Role::Admin, Role::SuperAdmin => 'administrateur',
-            default => 'utilisateur',
-        };
+        return $this->role?->libelle() ?? 'utilisateur';
     }
 }

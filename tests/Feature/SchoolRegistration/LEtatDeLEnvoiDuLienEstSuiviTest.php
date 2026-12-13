@@ -9,11 +9,13 @@ use App\Jobs\EnvoyerLeLienDActivation;
 use App\Models\ActivationToken;
 use App\Models\Institution;
 use App\Models\SchoolRegistrationRequest;
+use App\Models\User;
 use App\Notifications\LienDActivationDuCompte;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use RuntimeException;
 use Tests\Concerns\ActsAsTenantUser;
@@ -108,6 +110,35 @@ final class LEtatDeLEnvoiDuLienEstSuiviTest extends TestCase
 
         Notification::assertNothingSent();
         self::assertSame(EtatDeLEnvoi::Echec, $this->jetonDe($demande)->envoi);
+    }
+
+    /**
+     * Le titulaire n'est plus le destinataire : son compte est supprimé, ou rattaché depuis à une autre école. La tâche
+     * ne le trouve plus (`whereKey` + `institution_id`, comptes supprimés exclus) : `echec`, et rien n'est envoyé.
+     */
+    #[DataProvider('titulairesIntrouvables')]
+    public function test_un_titulaire_introuvable_passe_a_echec_au_lieu_de_finir_en_silence(string $cas): void
+    {
+        $this->brancherLeCanal();
+        Notification::fake();
+        $demande = $this->demande();
+        $this->valider($demande)->assertOk();
+        $titulaire = User::query()->withoutGlobalScope('institution')->whereKey($this->tacheDEnvoi()->titulaireId);
+        match ($cas) {
+            'supprime' => $titulaire->firstOrFail()->delete(),
+            'autre_ecole' => $titulaire->update(['institution_id' => Institution::factory()->create()->getKey()]),
+        };
+
+        $this->executerLEnvoi();
+
+        Notification::assertNothingSent();
+        self::assertSame(EtatDeLEnvoi::Echec, $this->jetonDe($demande)->envoi);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function titulairesIntrouvables(): array
+    {
+        return ['compte supprimé' => ['supprime'], 'compte rattaché à une autre école' => ['autre_ecole']];
     }
 
     /** Une tâche mise en file avant #1882 n'a pas d'identifiant de jeton : elle envoie, sans écrire d'état. */

@@ -86,7 +86,7 @@ final class EnvoyerLeLienDActivation implements ShouldBeEncrypted, ShouldQueue
         $ecole = Institution::query()->whereKey($this->institutionId)->value('name');
 
         if (! $titulaire instanceof User || ! is_string($ecole)) {
-            $suivi->poser($this->jeton(), EtatDeLEnvoi::Echec);
+            // FALSIFICATION D74 (#1882) : echec retire de la branche introuvable, a retirer
 
             return;
         }

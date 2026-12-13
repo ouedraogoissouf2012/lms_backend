@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\ESBTPAttendance;
+use App\Services\Visio\AttendanceLifecycleService;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
 use Illuminate\Bus\Queueable;
@@ -35,8 +36,12 @@ class DetectDisconnectedParticipants implements ShouldQueue
      *
      * Détecte les participants qui n'ont pas envoyé de heartbeat depuis INACTIVITY_THRESHOLD
      * et les marque automatiquement comme déconnectés.
+     *
+     * #1885 : chaque déconnexion passe par le seul point de sortie, {@see AttendanceLifecycleService::disconnect()},
+     * qui ferme aussi l'intervalle de connexion. La durée et l'heure de sortie restent celles d'avant (dernier
+     * signal ; sans signal, l'arrivée et une durée nulle, #1886).
      */
-    public function handle(LoggerInterface $logger): void
+    public function handle(LoggerInterface $logger, AttendanceLifecycleService $lifecycle): void
     {
         $now = Carbon::now();
         $disconnectedCount = 0;
@@ -57,16 +62,8 @@ class DetectDisconnectedParticipants implements ShouldQueue
             $minutesSinceLastSeen = abs($now->diffInMinutes($attendance->last_seen_at));
 
             if ($minutesSinceLastSeen >= self::INACTIVITY_THRESHOLD_MINUTES) {
-                // Marquer comme déconnecté
-                $attendance->status = 'disconnected';
-                $attendance->left_at = $attendance->last_seen_at; // Utiliser le dernier heartbeat comme heure de déconnexion
-
-                // Calculer la durée
-                if ($attendance->joined_at) {
-                    $attendance->duration_minutes = $attendance->joined_at->diffInMinutes($attendance->left_at);
-                }
-
-                $attendance->save();
+                // Le dernier heartbeat comme heure de déconnexion.
+                $lifecycle->disconnect($attendance, $attendance->last_seen_at);
 
                 $disconnectedCount++;
 
@@ -88,22 +85,21 @@ class DetectDisconnectedParticipants implements ShouldQueue
 
         foreach ($participantsSansHeartbeat as $attendance) {
             // Si joined_at > INACTIVITY_THRESHOLD, marquer comme déconnecté
-            if ($attendance->joined_at) {
-                $minutesSinceJoined = abs($now->diffInMinutes($attendance->joined_at));
+            // L'arrivée est lue UNE fois : `disconnect()` modifie la ligne, son type n'est plus garanti après l'appel.
+            $arrivee = $attendance->joined_at;
+            if ($arrivee !== null) {
+                $minutesSinceJoined = abs($now->diffInMinutes($arrivee));
 
                 if ($minutesSinceJoined >= self::INACTIVITY_THRESHOLD_MINUTES) {
-                    $attendance->status = 'disconnected';
-                    $attendance->left_at = $attendance->joined_at; // Déconnecté immédiatement
-                    $attendance->duration_minutes = 0; // Pas de participation réelle
-
-                    $attendance->save();
+                    // Déconnecté à son arrivée, durée nulle : pas de participation réelle mesurée (#1886).
+                    $lifecycle->disconnect($attendance, $arrivee);
 
                     $disconnectedCount++;
 
                     $logger->info('[DetectDisconnectedParticipants] Participant déconnecté (sans heartbeat)', [
                         'user_id' => $attendance->user_id,
                         'seance_id' => $attendance->seance_id,
-                        'joined_at' => $attendance->joined_at->format('Y-m-d H:i:s'),
+                        'joined_at' => $arrivee->format('Y-m-d H:i:s'),
                         'minutes_depuis_join' => $minutesSinceJoined,
                     ]);
                 }

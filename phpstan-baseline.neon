@@ -289,12 +289,6 @@ parameters:
 			path: app/Jobs/DetectDisconnectedParticipants.php
 
 		-
-			message: '#^Property App\\Models\\ESBTPAttendance\:\:\$duration_minutes \(int\|null\) does not accept float\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Jobs/DetectDisconnectedParticipants.php
-
-		-
 			message: '#^Method App\\Services\\Chapter\\ChapterAccessGate\:\:blockingQuiz\(\) never returns array\{chapter_id\: int, chapter_title\: string, quiz_title\: string, passing_score\: int\} so it can be removed from the return type\.$#'
 			identifier: return.unusedType
 			count: 1
@@ -1038,12 +1032,6 @@ parameters:
 			path: app/Services/Seances/AutoClose/SeanceClosingService.php
 
 		-
-			message: '#^Property App\\Models\\ESBTPAttendance\:\:\$duration_minutes \(int\|null\) does not accept float\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Services/Seances/AutoClose/SeanceClosingService.php
-
-		-
 			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -1204,12 +1192,6 @@ parameters:
 			identifier: missingType.iterableValue
 			count: 1
 			path: app/Services/TenantManager.php
-
-		-
-			message: '#^Property App\\Models\\ESBTPAttendance\:\:\$duration_minutes \(int\|null\) does not accept float\.$#'
-			identifier: assign.propertyType
-			count: 1
-			path: app/Services/Visio/AttendanceLifecycleService.php
 
 		-
 			message: '#^Possibly invalid array key type mixed\.$#'

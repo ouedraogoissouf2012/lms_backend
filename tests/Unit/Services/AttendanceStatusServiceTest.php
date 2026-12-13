@@ -134,20 +134,37 @@ final class AttendanceStatusServiceTest extends TestCase
         self::assertSame('⚠️', $result['icon']);
     }
 
-    public function test_low_attendance_below_50(): void
+    /** #1885 : sous le seuil (50 % par défaut), absent. Ce test affirmait « Présent (30%) », le défaut. */
+    public function test_low_attendance_below_the_threshold_is_absent(): void
     {
         $result = $this->service->determine(30, null, null, null, null, 'terminee');
 
-        self::assertSame('Présent (30%)', $result['label']);
-        self::assertSame('⚠️', $result['icon']);
+        self::assertSame('Absent (30%)', $result['label']);
+        self::assertSame('❌', $result['icon']);
     }
 
     public function test_null_percentage_treated_as_zero(): void
     {
         $result = $this->service->determine(null, null, null, null, null, 'terminee');
 
-        self::assertSame('Présent (0%)', $result['label']);
-        self::assertSame('⚠️', $result['icon']);
+        self::assertSame('Absent (0%)', $result['label']);
+        self::assertSame('❌', $result['icon']);
+    }
+
+    /** La borne : 49 % absent, 50 % présent (partiel), au seuil par défaut. */
+    public function test_the_default_threshold_is_inclusive(): void
+    {
+        self::assertSame('Absent (49%)', $this->service->determine(49, null, null, null, null, 'terminee')['label']);
+        self::assertSame('Présent (50%)', $this->service->determine(50, null, null, null, null, 'terminee')['label']);
+        self::assertSame('Absent', $this->service->determine(49, null, null, null, null, 'active')['label']);
+    }
+
+    /** Le seuil réglé par l'école déplace la borne, dans les deux sens. */
+    public function test_the_school_threshold_moves_the_boundary(): void
+    {
+        self::assertSame('Absent (60%)', $this->service->determine(60, null, null, null, null, 'terminee', 70)['label']);
+        self::assertSame('Présent (40%)', $this->service->determine(40, null, null, null, null, 'terminee', 30)['label']);
+        self::assertSame('Présent (complet)', $this->service->determine(100, null, null, null, null, 'terminee', 100)['label']);
     }
 
     public function test_unparseable_timestamp_does_not_throw(): void

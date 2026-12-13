@@ -21,7 +21,6 @@ return [
     'app/Http/Controllers/API/Evaluation/Student/EvaluationStudentSubmissionController.php::getMySubmission' => 46,
     'app/Http/Requests/StoreLessonRequest.php::rules' => 49,
     'app/Jobs/CleanOldEvaluations.php::handle' => 49,
-    'app/Jobs/DetectDisconnectedParticipants.php::handle' => 46,
     'app/Jobs/ProcessSeanceRecordingReady.php::handle' => 41,
     'app/Services/AdminAnalytics/ActivityTrendsService.php::aggregate' => 50,
     'app/Services/AdminAnalytics/SystemMetricsService.php::aggregate' => 52,

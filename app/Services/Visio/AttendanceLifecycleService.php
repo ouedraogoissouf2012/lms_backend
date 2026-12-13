@@ -21,7 +21,10 @@ use Psr\Log\LoggerInterface;
  */
 final class AttendanceLifecycleService
 {
-    public function __construct(private readonly LoggerInterface $logger) {}
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly ConnexionsVisio $connexions,
+    ) {}
 
     /**
      * Marque le participant déconnecté + calcule `duration_minutes`.
@@ -55,13 +58,14 @@ final class AttendanceLifecycleService
 
         $existing = ESBTPAttendance::query()->where($identity)->first();
         $sameSession = $existing !== null && $existing->status === 'connected';
+        $arrivee = $sameSession ? ($existing->joined_at ?? now()) : now();
 
-        return ESBTPAttendance::updateOrCreate($identity, [
+        $ligne = ESBTPAttendance::updateOrCreate($identity, [
             'klassci_etudiant_id' => $user->klassci_id,
             'nom' => $user->name,
             'prenom' => '',
             'email' => $user->email,
-            'joined_at' => $sameSession ? ($existing->joined_at ?? now()) : now(),
+            'joined_at' => $arrivee,
             'last_seen_at' => now(),
             'status' => 'connected',
             'ip_address' => $request->ip(),
@@ -69,6 +73,10 @@ final class AttendanceLifecycleService
             'is_validated' => true,
             'is_observer' => $isObserver,
         ]);
+        // #1885 : la session laisse son intervalle ; la même session n'en ouvre pas un second.
+        $this->connexions->ouvrir($ligne, $arrivee);
+
+        return $ligne;
     }
 
     public function disconnect(ESBTPAttendance $attendance, ?Carbon $leftAt = null): void
@@ -79,10 +87,12 @@ final class AttendanceLifecycleService
         $attendance->left_at = $leftAt;
 
         if ($attendance->joined_at) {
-            $attendance->duration_minutes = $attendance->joined_at->diffInMinutes($leftAt);
+            // Entier, comme la colonne : Carbon 3 rend un flottant, que MySQL arrondirait et que SQLite garderait.
+            $attendance->duration_minutes = (int) $attendance->joined_at->diffInMinutes($leftAt);
         }
 
         $attendance->save();
+        $this->connexions->fermer($attendance, $leftAt);
     }
 
     /**

@@ -87,11 +87,9 @@ final class VisioParticipantsListService
             // 2-3. La durée théorique et TOUS les étudiants de la classe (pour comparaison)
             [$allClassStudents, $seanceDurationMinutes, $heureDebut, $heureFin] = $this->rosterEtHoraire($seanceId, $user, $visio);
 
-            // 4. Créer un index des participants réels par user_id
-            $actualParticipantsById = [];
-            foreach ($actualParticipants as $attendance) {
-                $actualParticipantsById[$attendance->user_id] = $attendance;
-            }
+            // 4. Index des participants réels par user_id ; leur temps cumulé et le seuil de l'école (#1885)
+            $actualParticipantsById = $actualParticipants->keyBy('user_id')->all();
+            $presence = $this->enricher->contexte($visio, $actualParticipants);
 
             // 5. Construire la liste unifiée avec statut et pourcentage
             $unifiedList = [];
@@ -103,6 +101,7 @@ final class VisioParticipantsListService
                     $heureDebut,
                     $heureFin,
                     $visio->visio_status,
+                    $presence,
                 );
             }
 

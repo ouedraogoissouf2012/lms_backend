@@ -88,7 +88,7 @@ final class AttendanceLifecycleService
 
         if ($attendance->joined_at) {
             // Entier, comme la colonne : Carbon 3 rend un flottant, que MySQL arrondirait et que SQLite garderait.
-            $attendance->duration_minutes = $attendance->joined_at->diffInMinutes($leftAt); // FALSIFICATION D74 F2 (#1885)
+            $attendance->duration_minutes = (int) $attendance->joined_at->diffInMinutes($leftAt);
         }
 
         $attendance->save();

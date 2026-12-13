@@ -3308,27 +3308,7 @@ components:
         data:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              nom_demandeur:
-                type: string
-              email_demandeur:
-                type: string
-              telephone_demandeur:
-                type: string
-                nullable: true
-              nom_ecole:
-                type: string
-              slug_souhaite:
-                type: string
-                nullable: true
-              usage_prevu:
-                type: string
-              created_at:
-                type: string
-                format: date-time
+            $ref: '#/components/schemas/SchoolRequestListItem'
         meta:
           type: object
           properties:
@@ -3340,6 +3320,73 @@ components:
               type: integer
             total:
               type: integer
+
+    # #1882 — une ligne de GET /admin/school-requests : une LISTE FERMEE de champs.
+    SchoolRequestListItem:
+      type: object
+      additionalProperties: false
+      required: [id, nom_demandeur, email_demandeur, telephone_demandeur, nom_ecole, slug_souhaite, usage_prevu, created_at, statut, decide_le, motif_refus, activation_envoi]
+      properties:
+        id:
+          type: integer
+        nom_demandeur:
+          type: string
+        email_demandeur:
+          type: string
+        telephone_demandeur:
+          type: string
+          nullable: true
+        nom_ecole:
+          type: string
+        slug_souhaite:
+          type: string
+          nullable: true
+        usage_prevu:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        statut:
+          type: string
+          enum: [en_attente, validee, refusee]
+          description: "#1882"
+        decide_le:
+          type: string
+          format: date-time
+          nullable: true
+          description: "#1882 — la date de la decision ; `null` en attente."
+        motif_refus:
+          type: string
+          nullable: true
+          description: "#1882 — le motif d'un refus ; `null` sinon."
+        activation_envoi:
+          $ref: '#/components/schemas/ActivationEnvoi'
+
+    # #1882 — ou en est l'envoi par courriel d'UN lien d'activation, lu sur son jeton.
+    ActivationEnvoi:
+      type: object
+      additionalProperties: false
+      required: [etat, le]
+      description: |
+        Ni le lien ni l'adresse : seulement l'etat de l'envoi.
+      properties:
+        etat:
+          type: string
+          nullable: true
+          enum: [en_file, envoye, echec, null]
+          description: |
+            - `en_file` : l'envoi attend son tour dans la file ;
+            - `envoye` : REMIS AU SERVICE D'ENVOI, qui l'a accepte. Pas « recu » :
+              le LMS ne sait pas si le courriel est arrive dans la boite ;
+            - `echec` : il n'est pas parti (trois essais epuises, ou titulaire
+              introuvable). Le lien de secours reste la seule voie ;
+            - `null` : aucun envoi pose (pas de canal de courriel, lien remis a
+              la main), ou demande sans lien (en attente, refusee).
+        le:
+          type: string
+          format: date-time
+          nullable: true
+          description: "La date de la derniere transition ; `null` sans envoi."
 
     SchoolRequestValidated:
       type: object
@@ -3375,6 +3422,8 @@ components:
                 #1620 — l'adresse du titulaire a laquelle le lien d'activation part
                 par courriel. `null` quand aucun canal de courriel n'est configure :
                 le lien de secours (`activation_url`) est alors la seule voie.
+            activation_envoi:
+              $ref: '#/components/schemas/ActivationEnvoi'
 
     # D9 — creation d'une seance LOCALE (POST /lms/seances).
     SeanceLocaleInput:
@@ -14671,17 +14720,29 @@ paths:
     get:
       tags:
         - School registration
-      summary: "La file des demandes d'ouverture en attente"
+      summary: "Les demandes d'ouverture d'un statut : la file d'attente, ou les demandes traitees"
       description: |
         Reserve au supradmin PLATEFORME (`role:supradmin` + `platform.supradmin`).
 
-        Seules les demandes en attente sont listees : une demande tranchee
-        n'appelle plus de decision. Paginee — cette file est alimentee par un
-        endpoint anonyme, et un throttle borne le debit d'entree, pas le volume
-        accumule.
+        Sans `statut`, la file des demandes EN ATTENTE, la plus ancienne
+        d'abord : le contrat d'avant #1882. Avec `statut=validee` ou `refusee`
+        (#1882), les demandes traitees, la plus recemment tranchee d'abord, avec
+        leur decision, sa date et l'etat de l'envoi du lien d'activation.
+
+        Paginee — la file est alimentee par un endpoint anonyme, et un throttle
+        borne le debit d'entree, pas le volume accumule. `per_page` hors bornes
+        est ramene entre 1 et 100.
       security:
         - sanctum: []
       parameters:
+        - name: statut
+          in: query
+          required: false
+          description: "#1882 — le statut des demandes listees. Un statut inconnu rend 422."
+          schema:
+            type: string
+            enum: [en_attente, validee, refusee]
+            default: en_attente
         - name: per_page
           in: query
           required: false
@@ -14692,7 +14753,7 @@ paths:
             default: 25
       responses:
         '200':
-          description: "Page de demandes en attente"
+          description: "Page de demandes du statut demande"
           content:
             application/json:
               schema:
@@ -14711,6 +14772,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "#1882 — `statut` inconnu."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -14753,7 +14820,11 @@ paths:
                   nullable: true
       responses:
         '200':
-          description: "Ecole ouverte ; le lien d'activation est renvoye une seule fois."
+          description: |
+            Ecole ouverte ; le lien d'activation est renvoye une seule fois.
+            #1882 : le message dit ce qui s'est reellement passe — « mis en file
+            d'envoi vers X », « remis au service d'envoi pour X », un echec, ou
+            l'invitation a transmettre le lien soi-meme sans canal de courriel.
           content:
             application/json:
               schema:

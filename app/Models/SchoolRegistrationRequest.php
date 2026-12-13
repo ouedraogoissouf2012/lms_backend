@@ -31,8 +31,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $decide_le
  * @property string|null $motif_refus
  * @property int|null $institution_id Résultat de la validation, pas une appartenance.
+ * @property int|null $activation_token_id #1882 : le jeton du lien remis à la validation, pas une appartenance.
  * @property-read Institution|null $institution Créée lors de la validation (ADR-803-02).
  * @property-read User|null $decideur Supradmin plateforme ayant tranché.
+ * @property-read ActivationToken|null $jetonDActivation #1882 : l'envoi du lien se lit sur lui.
  *
  * @see docs/adr/2026-09-15-803-01-demande-publique.md
  */
@@ -42,7 +44,7 @@ class SchoolRegistrationRequest extends Model
     use HasFactory;
 
     /**
-     * `statut`, `institution_id`, `decide_*` et `motif_refus` sont ABSENTS :
+     * `statut`, `institution_id`, `activation_token_id`, `decide_*` et `motif_refus` sont ABSENTS :
      * ils ne sont jamais renseignés depuis une charge utile client. Le statut
      * est posé par le défaut SQL à la création, et par le service de validation
      * ensuite. C'est le seul verrou qui garantit qu'un inconnu ne s'auto-valide
@@ -84,5 +86,15 @@ class SchoolRegistrationRequest extends Model
     public function decideur(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decide_par_user_id');
+    }
+
+    /**
+     * #1882 : le jeton du lien remis à la validation. Ni lien ni adresse : seulement l'état de son envoi.
+     *
+     * @return BelongsTo<ActivationToken, $this>
+     */
+    public function jetonDActivation(): BelongsTo
+    {
+        return $this->belongsTo(ActivationToken::class, 'activation_token_id');
     }
 }

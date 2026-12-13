@@ -4,14 +4,18 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\API;
 
-use App\Enums\SchoolRequestStatus;
+use App\Enums\EtatDeLEnvoi;
 use App\Exceptions\BusinessException;
 use App\Http\Controllers\Concerns\RespondsWithJson;
 use App\Http\Controllers\Controller;
+use App\Http\Presenters\DemandeDOuvertureEnListe;
+use App\Http\Presenters\EnvoiDuLienEnVue;
 use App\Http\Requests\DecideSchoolRequestRequest;
+use App\Http\Requests\ListerDemandesDOuvertureRequest;
 use App\Http\Requests\RefuseSchoolRequestRequest;
 use App\Models\SchoolRegistrationRequest;
 use App\Models\User;
+use App\Services\SchoolRegistration\DemandesDOuvertureListees;
 use App\Services\SchoolRegistration\SchoolRequestDecisionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,30 +31,20 @@ final class SchoolRequestDecisionController extends Controller
 
     public function __construct(
         private readonly SchoolRequestDecisionService $decisions,
+        private readonly DemandesDOuvertureListees $demandes,
     ) {}
 
     /**
-     * La file d'attente du supradmin.
+     * Les demandes d'un statut (#1882) : la file d'attente du supradmin par défaut, ou les demandes traitées.
      *
-     * Les demandes tranchées ne sont pas listées : elles n'appellent plus de
-     * décision, et leur historique se lit par l'institution créée. `usage_prevu`
-     * est renvoyé — c'est la seule pièce sur laquelle la décision se prend.
-     *
-     * PAGINÉE, et ce n'est pas du confort : cette file est alimentée par un
-     * endpoint ANONYME. Un throttle borne le débit d'entrée, pas le volume
-     * accumulé — une vague de dépôts produirait sinon une réponse sans limite.
+     * `usage_prevu` est renvoyé : c'est la seule pièce sur laquelle la décision se prend. Une demande traitée porte
+     * sa décision, sa date et l'état de l'envoi de son lien (`activation_envoi`).
      */
-    public function index(Request $request): JsonResponse
+    public function index(ListerDemandesDOuvertureRequest $request): JsonResponse
     {
-        $parPage = min(max($request->integer('per_page', 25), 1), 100);
+        $page = $this->demandes->page($request->statut(), $request->parPage());
 
-        $page = SchoolRegistrationRequest::query()
-            ->where('statut', SchoolRequestStatus::EnAttente->value)
-            ->orderBy('created_at')
-            ->paginate($parPage, ['id', 'nom_demandeur', 'email_demandeur', 'telephone_demandeur',
-                'nom_ecole', 'slug_souhaite', 'usage_prevu', 'created_at']);
-
-        return $this->successResponse($page->items(), '', 200, [
+        return $this->successResponse(array_map(DemandeDOuvertureEnListe::de(...), $page->items()), '', 200, [
             'current_page' => $page->currentPage(),
             'last_page' => $page->lastPage(),
             'per_page' => $page->perPage(),
@@ -77,6 +71,7 @@ final class SchoolRequestDecisionController extends Controller
         }
 
         $institution = $resultat->institution;
+        $envoi = EnvoiDuLienEnVue::de($schoolRequest->load('jetonDActivation')->jetonDActivation);
 
         return $this->successResponse([
             'institution' => [
@@ -87,9 +82,9 @@ final class SchoolRequestDecisionController extends Controller
             'activation_url' => $resultat->lienActivation,
             // #1620 : l'adresse à laquelle le lien part par courriel ; `null` sans canal.
             'activation_envoyee_a' => $resultat->activationEnvoyeeA,
-        ], $resultat->activationEnvoyeeA === null
-            ? 'École ouverte. Transmettez le lien d\'activation à son responsable : il ne sera plus affiché.'
-            : 'École ouverte. Le lien d\'activation est envoyé à son responsable ; gardez-le en secours : il ne sera plus affiché.');
+            // #1882 : où en est cet envoi, relu sur le jeton.
+            'activation_envoi' => $envoi,
+        ], self::messageDeValidation($envoi['etat'], $resultat->activationEnvoyeeA));
     }
 
     public function refuse(
@@ -116,5 +111,22 @@ final class SchoolRequestDecisionController extends Controller
         }
 
         return $acteur;
+    }
+
+    /**
+     * #1882 : le message dit ce qui s'est RÉELLEMENT passé. Avant, il disait « est envoyé » pendant que la tâche
+     * attendait encore en file.
+     */
+    private static function messageDeValidation(?string $etat, ?string $adresse): string
+    {
+        $secours = 'gardez-le en secours : il ne sera plus affiché.';
+
+        return match ($etat) {
+            EtatDeLEnvoi::EnFile->value => "École ouverte. Le lien d'activation est mis en file d'envoi vers {$adresse} ; {$secours}",
+            EtatDeLEnvoi::Envoye->value => "École ouverte. Le lien d'activation est remis au service d'envoi pour {$adresse} ; {$secours}",
+            EtatDeLEnvoi::Echec->value => 'École ouverte. L\'envoi du lien d\'activation a échoué : transmettez-le vous-même à son '
+                .'responsable, il ne sera plus affiché.',
+            default => 'École ouverte. Transmettez le lien d\'activation à son responsable : il ne sera plus affiché.',
+        };
     }
 }

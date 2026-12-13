@@ -29,6 +29,8 @@ final class EcoleOuverte
         public readonly Institution $institution,
         public readonly User $proprietaire,
         public readonly string $lienActivation,
+        /** #1882 : le jeton de CE lien ; son envoi se suit sur lui. */
+        public readonly int $jetonId,
         /** #1620 : l'adresse à laquelle le lien part par courriel ; `null` sans canal. */
         public readonly ?string $activationEnvoyeeA = null,
     ) {}

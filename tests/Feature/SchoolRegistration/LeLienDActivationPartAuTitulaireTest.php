@@ -13,9 +13,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Testing\TestResponse;
-use Symfony\Component\HttpFoundation\Response;
 use Tests\Concerns\ActsAsTenantUser;
+use Tests\Concerns\TraiteUneDemandeDOuverture;
 use Tests\TestCase;
 
 /**
@@ -32,6 +31,7 @@ final class LeLienDActivationPartAuTitulaireTest extends TestCase
 {
     use ActsAsTenantUser;
     use RefreshDatabase;
+    use TraiteUneDemandeDOuverture;
 
     public function test_la_validation_pose_l_envoi_du_meme_lien_au_titulaire(): void
     {
@@ -69,8 +69,7 @@ final class LeLienDActivationPartAuTitulaireTest extends TestCase
         $this->brancherLeCanal();
         Queue::fake();
         $this->valider($this->demande())->assertOk();
-        $envoi = Queue::pushed(EnvoyerLeLienDActivation::class)->first();
-        self::assertInstanceOf(EnvoyerLeLienDActivation::class, $envoi);
+        $envoi = $this->tacheDEnvoi();
 
         $this->flushHeaders();
         $this->app['auth']->forgetGuards();
@@ -117,18 +116,6 @@ final class LeLienDActivationPartAuTitulaireTest extends TestCase
         Queue::assertNotPushed(EnvoyerLeLienDActivation::class);
     }
 
-    /** Brevo, tel que le user le pose dans Dokploy. */
-    private function brancherLeCanal(): void
-    {
-        config([
-            'mail.default' => 'smtp',
-            'mail.mailers.smtp.host' => 'smtp-relay.brevo.com',
-            'mail.mailers.smtp.username' => 'compte@brevo.test',
-            'mail.from.address' => 'ne-pas-repondre@lms.test',
-            'activation.url_front' => 'https://lms.test',
-        ]);
-    }
-
     private function demande(): SchoolRegistrationRequest
     {
         return SchoolRegistrationRequest::factory()->create([
@@ -137,20 +124,5 @@ final class LeLienDActivationPartAuTitulaireTest extends TestCase
             'nom_ecole' => 'Ecole Mille Six Cent Vingt',
             'slug_souhaite' => 'ecole-1620',
         ]);
-    }
-
-    /** @return TestResponse<Response> */
-    private function valider(SchoolRegistrationRequest $demande): TestResponse
-    {
-        $supradmin = User::factory()->create(['institution_id' => null, 'role' => 'supradmin', 'klassci_token' => null]);
-
-        return $this->asTenant($supradmin)->postJson("/api/admin/school-requests/{$demande->getKey()}/validate");
-    }
-
-    private function executerLEnvoi(): void
-    {
-        $envoi = Queue::pushed(EnvoyerLeLienDActivation::class)->first();
-        self::assertInstanceOf(EnvoyerLeLienDActivation::class, $envoi);
-        app()->call([$envoi, 'handle']);
     }
 }

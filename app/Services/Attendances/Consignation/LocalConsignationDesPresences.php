@@ -36,25 +36,34 @@ final class LocalConsignationDesPresences implements ConsignationDesPresences
 
     public function consigner(Seance $seance): int
     {
-        return $this->db->transaction(function () use ($seance): int {
-            // Un job n'entre pas le tenant : la séance est relue bornée à SON école, sous verrou.
-            $verrouillee = Seance::query()->withoutGlobalScope('institution')
-                ->where('institution_id', $seance->institution_id)
-                ->whereKey($seance->getKey())->lockForUpdate()->first();
-            if (! $verrouillee instanceof Seance || $verrouillee->presences_consignees_at !== null) {
-                return 0;
-            }
-            $maintenant = now();
-            $lignes = $this->lignes($verrouillee);
-            $calcul = $this->presences->de($verrouillee, $lignes, $maintenant);
-            if ($calcul?->provisoire === true) {
-                return 0;
-            }
-            $ecrites = $calcul === null ? 0 : $this->marquer($verrouillee, $calcul, $lignes);
-            $verrouillee->forceFill(['presences_consignees_at' => $maintenant])->save();
-
-            return $ecrites;
+        // `transaction()` rend `mixed` : le compte remonte par référence, typé ici.
+        $ecrites = 0;
+        $this->db->transaction(function () use ($seance, &$ecrites): void {
+            $ecrites = $this->consignerSousVerrou($seance);
         });
+
+        return $ecrites;
+    }
+
+    private function consignerSousVerrou(Seance $seance): int
+    {
+        // Un job n'entre pas le tenant : la séance est relue bornée à SON école, sous verrou.
+        $verrouillee = Seance::query()->withoutGlobalScope('institution')
+            ->where('institution_id', $seance->institution_id)
+            ->whereKey($seance->getKey())->lockForUpdate()->first();
+        if (! $verrouillee instanceof Seance || $verrouillee->presences_consignees_at !== null) {
+            return 0;
+        }
+        $maintenant = now();
+        $lignes = $this->lignes($verrouillee);
+        $calcul = $this->presences->de($verrouillee, $lignes, $maintenant);
+        if ($calcul?->provisoire === true) {
+            return 0;
+        }
+        $ecrites = $calcul === null ? 0 : $this->marquer($verrouillee, $calcul, $lignes);
+        $verrouillee->forceFill(['presences_consignees_at' => $maintenant])->save();
+
+        return $ecrites;
     }
 
     /** @param  Collection<int, ESBTPAttendance>  $lignes  par compte */

@@ -61,7 +61,7 @@ final class LocalSaisieDeLAppel implements SaisieDeLAppel
 
         return [
             'seance_id' => (int) $seance->id,
-            'seuil_presence' => $calcul?->seuil ?? ReglagesDeLaPresence::deLEcole($seance->institution_id)->seuilPourcentage,
+            'seuil_presence' => $calcul->seuil ?? ReglagesDeLaPresence::deLEcole($seance->institution_id)->seuilPourcentage,
             'eleves' => array_map(static function (User $eleve) use ($lignes, $calcul): array {
                 $ligne = $lignes->get($eleve->id);
 

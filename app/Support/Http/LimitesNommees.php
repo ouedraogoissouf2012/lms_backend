@@ -34,6 +34,8 @@ final class LimitesNommees
         'connexion' => [10, 'ip'],
         'mot-de-passe' => [5, 'ip'],
         'activation' => [5, 'ip'],
+        // #1883 : l'aperçu de la page d'activation, lu une fois à l'ouverture du lien. Un essai de jeton chaque fois : borné.
+        'activation-apercu' => [10, 'ip'],
         'diapositives' => [120, 'ip'],
         'video' => [240, 'ip'],
         'webhook-visio' => [60, 'ip'],

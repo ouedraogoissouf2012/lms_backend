@@ -47,6 +47,8 @@ final class LeRoleSEcritCanoniqueTest extends TestCase
 
     /** Les occurrences qui n'écrivent pas de compte : réponses, journaux, règles, Jitsi. */
     private const NON_ECRITURES = [
+        // #1883 : l'aperçu de la page d'activation dit le rôle du compte que le lien ouvre ; il le lit, sans l'écrire.
+        "app/Http/Controllers/API/ActivationController.php  'role' => \$titulaire->role",
         "app/Http/Middleware/EnsurePlatformSupradmin.php  'role' => \$user->role",
         "app/Http/Presenters/AuthResponsePresenter.php  'role' => \$user->role",
         // #1536 : le bloc d'identité des trois réponses de connexion et de `/auth/me`.

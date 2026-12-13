@@ -1885,6 +1885,7 @@
         "supradmin"
     ],
     "POST api/activation": "*",
+    "POST api/activation/apercu": "*",
     "POST api/admin/institutions": [
         "supradmin"
     ],
@@ -2664,6 +2665,7 @@
         "supradmin"
     ],
     "POST api/v1/activation": "*",
+    "POST api/v1/activation/apercu": "*",
     "POST api/v1/admin/institutions": [
         "supradmin"
     ],

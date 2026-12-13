@@ -3101,6 +3101,38 @@ components:
           type: string
           description: "Sur un ecran sans renvoi possible du lien, une faute de frappe enfermerait le titulaire dehors."
 
+    # #1883 — POST /activation/apercu.
+    ApercuDActivationInput:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          maxLength: 128
+          description: "Le jeton extrait du lien d'activation."
+
+    ApercuDActivation:
+      type: object
+      additionalProperties: false
+      required: [success, data]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: object
+          additionalProperties: false
+          required: [ecole, role]
+          properties:
+            ecole:
+              type: string
+              nullable: true
+              description: "Le nom de l'ecole du compte ; `null` pour un compte sans ecole."
+            role:
+              type: string
+              description: "Le role canonique du compte (`etudiant`, `enseignant`, `admin`...)."
+
     AuditLogPage:
       type: object
       description: |
@@ -12267,6 +12299,57 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: "Mot de passe absent, trop court, ou confirmation differente"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: "Trop de tentatives"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /activation/apercu:
+    post:
+      tags:
+        - School registration
+      summary: "Lire l'ecole et le role du compte qu'un lien d'activation ouvre (#1883)"
+      description: |
+        Route ANONYME, comme l'activation : le jeton EST l'autorisation. L'apercu ne consomme PAS le jeton ; la
+        personne le lit a l'ouverture du lien, puis pose son mot de passe par `POST /activation`.
+
+        Le jeton voyage dans le CORPS, jamais dans le chemin : une URL finit dans les journaux d'acces du serveur
+        et du proxy (#1882).
+
+        Debit limite a 10 requetes par minute et par IP (seau `activation-apercu`, distinct de l'activation).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApercuDActivationInput'
+      responses:
+        '200':
+          description: "Le lien vaut : l'ecole et le role du compte qu'il ouvre."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApercuDActivation'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          $ref: '#/components/responses/EtablissementDesactive'
+        '410':
+          description: |
+            Jeton inconnu, deja consomme, ou perime : le MEME statut et le MEME corps que `POST /activation`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Jeton absent ou trop long"
           content:
             application/json:
               schema:

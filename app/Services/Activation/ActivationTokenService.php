@@ -79,11 +79,8 @@ final class ActivationTokenService
      */
     public function consommer(string $clair): ?User
     {
-        $jeton = ActivationToken::query()
-            ->where('token_hash', $this->empreinte($clair))
-            ->first();
-
-        if (! $jeton instanceof ActivationToken || ! $jeton->estUtilisable()) {
+        $jeton = $this->utilisable($clair);
+        if ($jeton === null) {
             return null;
         }
 
@@ -91,6 +88,24 @@ final class ActivationTokenService
         $jeton->save();
 
         return $jeton->user()->withoutGlobalScopes()->first();
+    }
+
+    /**
+     * Le titulaire d'un jeton encore utilisable, SANS le consommer (#1883 : l'aperçu de la page d'activation).
+     * Même règle que {@see consommer()} : inconnu, consommé ou périmé rendent `null`, sans les distinguer.
+     */
+    public function titulaireSansConsommer(string $clair): ?User
+    {
+        return $this->utilisable($clair)?->user()->withoutGlobalScopes()->first();
+    }
+
+    private function utilisable(string $clair): ?ActivationToken
+    {
+        $jeton = ActivationToken::query()
+            ->where('token_hash', $this->empreinte($clair))
+            ->first();
+
+        return $jeton instanceof ActivationToken && $jeton->estUtilisable() ? $jeton : null;
     }
 
     private function invaliderLesPrecedents(User $user): void

@@ -101,6 +101,10 @@ Route::get('/documents/verification/{code}', [LMSDocumentsController::class, 've
 
 Route::post('/activation', [ActivationController::class, 'store'])
     ->middleware('throttle:activation');
+// #1883 : l'aperçu de la page d'activation (école et rôle), jeton dans le CORPS : une URL finit dans les journaux
+// d'accès. Ne consomme pas le jeton. Seau NOMMÉ, distinct de celui de l'activation : lire l'aperçu ne coûte pas un essai.
+Route::post('/activation/apercu', [ActivationController::class, 'apercu'])
+    ->middleware('throttle:activation-apercu');
 
 // ============================================
 // AUTHENTIFICATION - Routes publiques

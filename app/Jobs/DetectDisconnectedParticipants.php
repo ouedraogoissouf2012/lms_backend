@@ -85,19 +85,21 @@ class DetectDisconnectedParticipants implements ShouldQueue
 
         foreach ($participantsSansHeartbeat as $attendance) {
             // Si joined_at > INACTIVITY_THRESHOLD, marquer comme déconnecté
-            if ($attendance->joined_at) {
-                $minutesSinceJoined = abs($now->diffInMinutes($attendance->joined_at));
+            // L'arrivée est lue UNE fois : `disconnect()` modifie la ligne, son type n'est plus garanti après l'appel.
+            $arrivee = $attendance->joined_at;
+            if ($arrivee !== null) {
+                $minutesSinceJoined = abs($now->diffInMinutes($arrivee));
 
                 if ($minutesSinceJoined >= self::INACTIVITY_THRESHOLD_MINUTES) {
                     // Déconnecté à son arrivée, durée nulle : pas de participation réelle mesurée (#1886).
-                    $lifecycle->disconnect($attendance, $attendance->joined_at);
+                    $lifecycle->disconnect($attendance, $arrivee);
 
                     $disconnectedCount++;
 
                     $logger->info('[DetectDisconnectedParticipants] Participant déconnecté (sans heartbeat)', [
                         'user_id' => $attendance->user_id,
                         'seance_id' => $attendance->seance_id,
-                        'joined_at' => $attendance->joined_at->format('Y-m-d H:i:s'),
+                        'joined_at' => $arrivee->format('Y-m-d H:i:s'),
                         'minutes_depuis_join' => $minutesSinceJoined,
                     ]);
                 }

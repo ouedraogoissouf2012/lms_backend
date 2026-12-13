@@ -8,6 +8,7 @@ use App\Models\ConnexionVisio;
 use App\Models\ESBTPAttendance;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * #1885 — le seul écrivain des intervalles de connexion à la visio ({@see ConnexionVisio}).
@@ -40,8 +41,9 @@ final class ConnexionsVisio
     /** Une sortie antérieure à l'entrée (horloges, dernier signal) ferme l'intervalle à son entrée : jamais négatif. */
     public function fermer(ESBTPAttendance $ligne, CarbonInterface $sortie): void
     {
+        $fin = Carbon::instance($sortie);
         foreach ($this->ouverts($ligne)->get() as $intervalle) {
-            $intervalle->sortie_at = $sortie->lessThan($intervalle->entree_at) ? $intervalle->entree_at : $sortie;
+            $intervalle->sortie_at = $fin->lessThan($intervalle->entree_at) ? $intervalle->entree_at : $fin;
             $intervalle->save();
         }
     }

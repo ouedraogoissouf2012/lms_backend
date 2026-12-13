@@ -35,7 +35,7 @@ final class IntervallesDeConnexion
         }
 
         foreach ($lignes as $ligne) {
-            if ($ligne->user_id !== null && $ligne->joined_at !== null && ! isset($parCompte[$ligne->user_id])) {
+            if ($ligne->joined_at !== null && ! isset($parCompte[$ligne->user_id])) {
                 $sortie = $ligne->status === 'connected' ? null : ($ligne->left_at ?? $ligne->joined_at);
                 $parCompte[$ligne->user_id] = [[$ligne->joined_at, $sortie]];
             }

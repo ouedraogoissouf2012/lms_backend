@@ -243,7 +243,7 @@ final class VisioParticipantSessionService
         // accepte. Deux sources pour la meme question finiraient par se
         // contredire - la lecon de #673, ou le LMS et Jitsi tenaient chacun
         // leur verite sur le meme enregistrement.
-        $peutGerer = true; // FALSIFICATION D74 (#1884) : à retirer
+        $peutGerer = $this->actorAuthorization->canManage($visio, $user);
 
         if (! $this->tokenIssuer->isConfigured() || ! is_string($room) || $room === '') {
             $this->logger->warning('Acces visio sans jeton : configuration Jitsi absente', [

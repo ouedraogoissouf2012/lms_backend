@@ -603,6 +603,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
             'visio_started_at' => null,
             'visio_ended_at' => null,
             'visio_participants_count' => 0,
+            // #1888 : les présences de la visio sont-elles arrêtées (« Démarrer » refusé) ?
+            'visio_presences_arretees' => false,
         ];
 
         return [
@@ -637,6 +639,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
                 'started_at' => null,
                 'ended_at' => null,
                 'participants_count' => 0,
+                'presences_arretees' => false,
             ],
             'statut' => $seance->visio_status ?? 'programme',
         ] + $visio + [

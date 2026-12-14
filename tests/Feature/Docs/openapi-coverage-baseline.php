@@ -113,7 +113,6 @@ return [
     'POST /lms/attendances/from-video-session',
     'POST /lms/imports/preview',
     'POST /lms/imports/{id}/confirm',
-    'POST /lms/seances/{seanceId}/heartbeat',
     'POST /lms/seances/{seanceId}/hide',
     'POST /lms/seances/{seanceId}/leave',
     'POST /lms/seances/{seanceId}/recording/start',

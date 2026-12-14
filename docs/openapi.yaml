@@ -7339,6 +7339,50 @@ components:
               type: boolean
               description: "Vrai a l'activation, meme si la planification a echoue ; faux a la desactivation."
 
+    HeartbeatRecu:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        data:
+          type: object
+          additionalProperties: false
+          required:
+            - last_seen_at
+          properties:
+            last_seen_at:
+              type: string
+              nullable: true
+              example: "2026-12-14 09:30:00"
+
+    HeartbeatSansParticipation:
+      type: object
+      description: "#1903. Sans `reason` : la seance est introuvable."
+      additionalProperties: false
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          enum:
+            - false
+        message:
+          type: string
+        reason:
+          type: string
+          enum:
+            - participation_closed
+            - visio_ended
+            - visio_not_started
+            - visio_not_enabled
+
     VisioErreurInterne:
       type: object
       description: |
@@ -12613,6 +12657,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefusMotive'
+        '500':
+          description: |
+            Erreur interne. Rattrapee par le service : avec `error`. Non
+            rattrapee (gestionnaire global) : sans `error`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisioErreurInterne'
+
+  /lms/seances/{seanceId}/heartbeat:
+    post:
+      tags:
+        - Visio
+      summary: "Signaler sa presence dans une visio"
+      description: |
+        Le salon envoie ce signal toutes les 30 s. Il met a jour `last_seen_at` de la participation
+        `connected` de l'appelant ; le detecteur planifie ferme une participation sans signal depuis
+        5 min (#1886), et date sa sortie du dernier signal.
+
+        Le 404 dit POURQUOI la participation a cesse (#1903), car le salon n'agit pas de meme :
+        - `participation_closed` : la visio est EN COURS, la participation de l'appelant est fermee
+          (coupure pour inactivite, sortie par un autre onglet) ou n'a jamais ete ouverte. Le salon
+          rejoint une seule fois (`join`), ce qui ouvre une nouvelle session ;
+        - `visio_ended`, `visio_not_started`, `visio_not_enabled` : la visio n'est pas en cours, avec
+          le motif de l'etat de la visio, celui du 400 de `join`. Une visio marquee inactive avec le
+          statut `active` (fermeture partielle) dit `visio_ended`. Le salon se ferme avec ce motif ;
+        - sans `reason` : aucune seance de cet identifiant dans l'etablissement.
+
+        `seanceId` est l'identifiant local de la seance, a defaut son identifiant KLASSCI.
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Signal enregistre."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatRecu'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Jeton porteur absent ou invalide."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeanceLocaleRefus'
+        '403':
+          $ref: '#/components/responses/EtablissementDesactive'
+        '404':
+          description: "Aucune participation en cours. Le motif dit pourquoi ; sans motif, la seance est introuvable."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeartbeatSansParticipation'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           description: |
             Erreur interne. Rattrapee par le service : avec `error`. Non

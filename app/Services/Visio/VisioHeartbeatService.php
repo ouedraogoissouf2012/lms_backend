@@ -24,6 +24,9 @@ use Throwable;
  */
 final class VisioHeartbeatService
 {
+    /** La visio est en cours, la participation de l'appelant ne l'est pas (#1903) : le salon rejoint une fois. */
+    public const PARTICIPATION_CLOSED = 'participation_closed';
+
     public function __construct(
         private readonly AttendanceLifecycleService $lifecycle,
         private readonly CaughtExceptionLog $journal,
@@ -60,13 +63,7 @@ final class VisioHeartbeatService
                 ->first();
 
             if ($attendance === null) {
-                return [
-                    'status' => 404,
-                    'payload' => [
-                        'success' => false,
-                        'message' => 'Aucune participation active trouvée',
-                    ],
-                ];
+                return $this->sansParticipation($visio);
             }
 
             // Mettre à jour le heartbeat
@@ -95,5 +92,31 @@ final class VisioHeartbeatService
                 ],
             ];
         }
+    }
+
+    /**
+     * Le 404 dit POURQUOI aucune participation n'est en cours (#1903).
+     *
+     * Le salon n'agit pas de même selon la réponse : une visio en cours dont la participation est fermée (coupure
+     * pour inactivité #1886, sortie par un autre onglet) se rejoint une fois ; une visio qui n'est plus en cours
+     * ferme le salon, avec le motif de son état, celui du 400 de `join` ({@see VisioStatusRefusal}). Une visio
+     * marquée inactive sous le statut `active` (fermeture partielle) n'est plus en cours : `visio_ended`.
+     *
+     * @return array{status:int, payload: array<string, mixed>}
+     */
+    private function sansParticipation(Seance $visio): array
+    {
+        $etat = $visio->visio_status === 'active' && ! $visio->visio_active
+            ? VisioStatusRefusal::ENDED
+            : VisioStatusRefusal::reasonFor($visio->visio_status);
+
+        return [
+            'status' => 404,
+            'payload' => [
+                'success' => false,
+                'message' => $etat === null ? 'Aucune participation active trouvée' : VisioStatusRefusal::messageFor($etat),
+                'reason' => $etat ?? self::PARTICIPATION_CLOSED,
+            ],
+        ];
     }
 }

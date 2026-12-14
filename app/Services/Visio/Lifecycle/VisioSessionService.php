@@ -60,18 +60,9 @@ final class VisioSessionService
                 return $visio;
             }
 
-            if (! $visio->visio_enabled) {
-                return [
-                    'status' => 400,
-                    'payload' => [
-                        'success' => false,
-                        'message' => 'La visio doit être activée avant de démarrer',
-                    ],
-                ];
-            }
-
-            if (! $this->ouverture->ouvrir($visio, $user)) {
-                return OuvertureDeLaVisio::refus();
+            $refus = $this->ouvrir($visio, $user);
+            if ($refus !== null) {
+                return $refus;
             }
 
             $this->logger->info('Visio démarrée', [
@@ -174,6 +165,27 @@ final class VisioSessionService
                 ],
             ];
         }
+    }
+
+    /**
+     * Ouvre la visio ({@see OuvertureDeLaVisio}) ; sinon le refus à relayer : 400 si elle n'est pas activée, 409
+     * `visio_consignee` si ses présences sont arrêtées (#1888).
+     *
+     * @return array{status:int, payload: array<string, mixed>}|null
+     */
+    private function ouvrir(Seance $visio, User $user): ?array
+    {
+        if (! $visio->visio_enabled) {
+            return [
+                'status' => 400,
+                'payload' => [
+                    'success' => false,
+                    'message' => 'La visio doit être activée avant de démarrer',
+                ],
+            ];
+        }
+
+        return $this->ouverture->ouvrir($visio, $user) ? null : OuvertureDeLaVisio::refus();
     }
 
     /**

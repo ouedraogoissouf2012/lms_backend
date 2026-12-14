@@ -41,7 +41,7 @@ class AttendanceLifecycleServiceTest extends TestCase
             'status' => 'connected',
         ]);
 
-        $count = $this->service()->disconnectInactive(3);
+        $count = $this->service()->disconnectInactive();
 
         $attendance->refresh();
         $this->assertSame(1, $count);
@@ -66,7 +66,7 @@ class AttendanceLifecycleServiceTest extends TestCase
             'status' => 'connected',
         ]);
 
-        $count = $this->service()->disconnectInactive(3);
+        $count = $this->service()->disconnectInactive();
 
         $attendance->refresh();
         $this->assertSame(1, $count);

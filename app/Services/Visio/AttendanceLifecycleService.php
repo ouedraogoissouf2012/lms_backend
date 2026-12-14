@@ -21,6 +21,16 @@ use Psr\Log\LoggerInterface;
  */
 final class AttendanceLifecycleService
 {
+    /**
+     * #1886 — LE seuil d'inactivité : sans signal depuis 5 min, un participant est déconnecté. Un seul détecteur
+     * l'applique, le job planifié ; une lecture ne déconnecte personne.
+     *
+     * Pourquoi 5 et non 3 : le seuil ne change PAS le temps mesuré (la sortie est datée du dernier signal, jamais de
+     * la détection). Mais un participant coupé reçoit un 404 à son heartbeat suivant (toutes les 30 s), et le front
+     * ferme alors sa salle : il est sorti du cours. 5 min, c'est 10 signaux manqués.
+     */
+    public const SEUIL_INACTIVITE_MINUTES = 5;
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly ConnexionsVisio $connexions,
@@ -105,21 +115,24 @@ final class AttendanceLifecycleService
     }
 
     /**
-     * Déconnecte automatiquement les participants inactifs (heartbeat trop
-     * ancien, ou jamais reçu avec `joined_at` trop ancien).
+     * Le détecteur d'inactivité (#1886) : déconnecte les participants sans signal depuis
+     * {@see self::SEUIL_INACTIVITE_MINUTES}, dans TOUTES les écoles (lecture explicite : le job tourne sans école).
+     *
+     * La sortie est le dernier signal prouvé : le dernier heartbeat ; sans aucun heartbeat, l'arrivée, donc une durée
+     * nulle (décision #1886 : l'heure de détection donnerait des minutes de présence que rien ne prouve).
      *
      * @return int Nombre de participants déconnectés.
      */
-    public function disconnectInactive(int $timeoutMinutes = 3): int
+    public function disconnectInactive(): int
     {
-        $timeoutThreshold = now()->subMinutes($timeoutMinutes);
+        $seuil = now()->subMinutes(self::SEUIL_INACTIVITE_MINUTES);
 
-        $inactiveParticipants = ESBTPAttendance::where('status', 'connected')
-            ->where(function ($query) use ($timeoutThreshold) {
-                $query->where('last_seen_at', '<', $timeoutThreshold)
-                    ->orWhere(function ($q) use ($timeoutThreshold) {
-                        $q->whereNull('last_seen_at')
-                            ->where('joined_at', '<', $timeoutThreshold);
+        $inactiveParticipants = ESBTPAttendance::query()->withoutGlobalScope('institution')
+            ->where('status', 'connected')
+            ->where(function ($query) use ($seuil) {
+                $query->where('last_seen_at', '<=', $seuil)
+                    ->orWhere(function ($q) use ($seuil) {
+                        $q->whereNull('last_seen_at')->where('joined_at', '<=', $seuil);
                     });
             })
             ->get();

@@ -16,7 +16,7 @@ use Throwable;
  *
  * Ping d'activité d'un participant connecté. Met à jour
  * `last_seen_at` sur l'entrée `esbtp_attendance` active afin que le
- * job de timeout (`ESBTPAttendance::disconnectInactiveParticipants`)
+ * détecteur d'inactivité (`AttendanceLifecycleService::disconnectInactive`, #1886)
  * ne marque pas l'utilisateur comme déconnecté.
  *
  * @see PRODUCTION_STANDARDS.md §1.1 — Services ≤300 lignes

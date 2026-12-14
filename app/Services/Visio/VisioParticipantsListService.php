@@ -37,15 +37,11 @@ final class VisioParticipantsListService
     /** Durée de séance par défaut (minutes) quand `programmation` est absente. */
     private const DEFAULT_SEANCE_DURATION_MINUTES = 120;
 
-    /** Timeout d'inactivité (minutes) après lequel un participant est marqué disconnected. */
-    private const INACTIVITY_TIMEOUT_MINUTES = 3;
-
     public function __construct(
         private readonly SeanceDetailQueryService $seanceQuery,
         private readonly VisioParticipantsEnricher $enricher,
         private readonly VisioParticipantsStatsBuilder $statsBuilder,
         private readonly LoggerInterface $logger,
-        private readonly AttendanceLifecycleService $lifecycle,
         private readonly CaughtExceptionLog $journal,
         private readonly ParticipantsVisioLocaux $locaux,
     ) {}
@@ -62,18 +58,8 @@ final class VisioParticipantsListService
                 return ['status' => 404, 'payload' => ['success' => false, 'message' => 'Séance non trouvée']];
             }
 
-            // 0. Déconnecter automatiquement les participants inactifs (timeout 3 minutes)
-            // SYSTÈME DE TIMEOUT : Détecte les participants qui n'envoient plus de heartbeat
-            // et les marque automatiquement comme déconnectés
-            $disconnectedCount = $this->lifecycle->disconnectInactive(
-                self::INACTIVITY_TIMEOUT_MINUTES,
-            );
-            if ($disconnectedCount > 0) {
-                $this->logger->info('Participants déconnectés par timeout', [
-                    'seance_id' => $seanceId,
-                    'count' => $disconnectedCount,
-                ]);
-            }
+            // #1886 : une lecture n'écrit rien. Le seul détecteur d'inactivité est le job planifié
+            // (`DetectDisconnectedParticipants` → `AttendanceLifecycleService::disconnectInactive`).
 
             // 1. Récupérer les participants qui ont RÉELLEMENT rejoint (table esbtp_attendance)
             // RÈGLE PARTICIPANT FANTÔME : Exclure les observateurs (coordinateurs)

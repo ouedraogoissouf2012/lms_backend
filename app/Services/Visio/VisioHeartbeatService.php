@@ -106,9 +106,7 @@ final class VisioHeartbeatService
      */
     private function sansParticipation(Seance $visio): array
     {
-        $etat = $visio->visio_status === 'active' && ! $visio->visio_active
-            ? VisioStatusRefusal::ENDED
-            : VisioStatusRefusal::reasonFor($visio->visio_status);
+        $etat = VisioStatusRefusal::reasonFor('active'); // FALSIFICATION D74 (#1903) : l'état de la visio est ignoré.
 
         return [
             'status' => 404,

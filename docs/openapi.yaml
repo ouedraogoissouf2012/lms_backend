@@ -2241,16 +2241,21 @@ components:
         data:
           type: object
           additionalProperties: false
-          required: [seance_id, eleves]
+          required: [seance_id, seuil_presence, eleves]
           properties:
             seance_id:
               type: integer
+            seuil_presence:
+              type: integer
+              minimum: 1
+              maximum: 100
+              description: "Le seuil de presence de l'ecole, en pourcentage (#1885 ; 50 par defaut)."
             eleves:
               type: array
               items:
                 type: object
                 additionalProperties: false
-                required: [user_id, nom, mark, origin, delegated_at, presence_visio]
+                required: [user_id, nom, mark, origin, delegated_at, presence_visio, presence_calculee]
                 properties:
                   user_id:
                     type: integer
@@ -2273,6 +2278,38 @@ components:
                     nullable: true
                     enum: [connected, disconnected, kicked, null]
                     description: "La connexion visio de l'eleve, a cote de sa marque ; nulle sans visio."
+                  presence_calculee:
+                    type: object
+                    nullable: true
+                    additionalProperties: false
+                    required: [mark, pourcentage, minutes, minutes_base, base, provisoire]
+                    description: >-
+                      #1885 lot 2 : la presence calculee depuis le temps CUMULE en visio, montree, jamais ecrite par
+                      cette lecture. Nulle quand la visio de la seance n'a jamais demarre. `provisoire` : la base n'est
+                      pas close (visio en cours, fin prevue pas encore passee) ; un calcul provisoire ne pre-remplit
+                      rien. A l'ecriture (`PUT`), le serveur pose l'origine `visio` quand la marque recue egale ce
+                      calcul non provisoire, sinon `delegated` : le client n'envoie jamais d'origine.
+                    properties:
+                      mark:
+                        type: string
+                        enum: [present, absent, late]
+                      pourcentage:
+                        type: integer
+                        minimum: 0
+                        maximum: 100
+                      minutes:
+                        type: integer
+                        minimum: 0
+                        description: "Le temps cumule (union des intervalles, reconnexions comprises), en minutes entieres."
+                      minutes_base:
+                        type: integer
+                        minimum: 0
+                        description: "La duree de la base, en minutes entieres."
+                      base:
+                        type: string
+                        enum: [reelle, prevue, estimee]
+                      provisoire:
+                        type: boolean
 
     CodeEmargementGenere:
       type: object

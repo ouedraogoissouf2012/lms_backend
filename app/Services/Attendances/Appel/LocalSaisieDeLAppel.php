@@ -10,6 +10,10 @@ use App\Exceptions\BusinessException;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Attendances\LigneSansConnexion;
+use App\Services\Attendances\Presence\CalculDeLaClasse;
+use App\Services\Attendances\Presence\PresencesDeLaClasse;
+use App\Services\Attendances\Presence\ReglagesDeLaPresence;
 use App\Services\Audit\AuditLogger;
 use App\Services\Seances\LocalSeanceDesignee;
 use App\Services\Seances\ParticipantsDeSeanceLocale;
@@ -28,6 +32,10 @@ use Illuminate\Support\Carbon;
  * - Quoi : la marque (#717), son origine `delegated`, qui l'a posée et quand. La ligne visio d'un élève connecté
  *   garde son statut ; une ligne créée par l'appel a un statut visio NUL, jamais « connecté » (`PresenceRetenue`).
  * - Chaque CORRECTION d'une marque est auditée : qui, quand, avant, après.
+ * - #1885 lot 2 : la lecture rend la présence calculée de chaque élève et le seuil de l'école
+ *   ({@see PresencesDeLaClasse}), sans rien écrire. À l'écriture, l'ORIGINE est décidée ici, jamais par l'écran :
+ *   `visio` quand la marque reçue égale le calcul NON provisoire du moment, sinon `delegated`. Une marque validée
+ *   telle que calculée et une marque corrigée se distinguent donc sur la ligne.
  */
 final class LocalSaisieDeLAppel implements SaisieDeLAppel
 {
@@ -41,18 +49,20 @@ final class LocalSaisieDeLAppel implements SaisieDeLAppel
         private readonly ParticipantsDeSeanceLocale $participants,
         private readonly ConnectionInterface $db,
         private readonly AuditLogger $audit,
+        private readonly PresencesDeLaClasse $presences,
     ) {}
 
     public function lire(int $seanceId, User $acteur): array
     {
         $seance = $this->seanceGeree($seanceId, $acteur);
         $eleves = $this->eleves($seance);
-        $lignes = $this->lignes($seance)->whereIn('user_id', array_map(static fn (User $e): int => $e->id, $eleves))
-            ->get()->keyBy('user_id');
+        $lignes = $this->lignes($seance)->get()->keyBy('user_id');
+        $calcul = $this->presences->de($seance, $lignes, now());
 
         return [
             'seance_id' => (int) $seance->id,
-            'eleves' => array_map(static function (User $eleve) use ($lignes): array {
+            'seuil_presence' => $calcul->seuil ?? ReglagesDeLaPresence::deLEcole($seance->institution_id)->seuilPourcentage,
+            'eleves' => array_map(static function (User $eleve) use ($lignes, $calcul): array {
                 $ligne = $lignes->get($eleve->id);
 
                 return [
@@ -63,6 +73,8 @@ final class LocalSaisieDeLAppel implements SaisieDeLAppel
                     'delegated_at' => $ligne?->delegated_at?->toIso8601String(),
                     // front#719 : la connexion visio, à côté de la marque ; nulle sans visio.
                     'presence_visio' => $ligne?->status,
+                    // #1885 lot 2 : le calcul, montré ; `null` sans visio démarrée.
+                    'presence_calculee' => $calcul?->enTableau($eleve->id),
                 ];
             }, $eleves),
         ];
@@ -84,30 +96,24 @@ final class LocalSaisieDeLAppel implements SaisieDeLAppel
             }
         }
 
-        $this->db->transaction(function () use ($seance, $acteur, $marques, $eleves): void {
+        $calcul = $this->presences->de($seance, $this->lignes($seance)->get(), now());
+        $calculClos = $calcul?->provisoire === false ? $calcul : null;
+        $this->db->transaction(function () use ($seance, $acteur, $marques, $eleves, $calculClos): void {
             foreach ($marques as $marque) {
-                $this->marquer($seance, $eleves[$marque['user_id']], $marque['mark'], $acteur);
+                $this->marquer($seance, $eleves[$marque['user_id']], $marque['mark'], $acteur, $calculClos);
             }
         });
     }
 
-    private function marquer(Seance $seance, User $eleve, AttendanceMark $marque, User $acteur): void
+    private function marquer(Seance $seance, User $eleve, AttendanceMark $marque, User $acteur, ?CalculDeLaClasse $calcul): void
     {
         $ligne = $this->lignes($seance)->where('user_id', $eleve->id)->first()
-            ?? new ESBTPAttendance([
-                'seance_id' => $seance->id,
-                'user_id' => $eleve->id,
-                'institution_id' => $seance->institution_id,
-                'nom' => $eleve->name,
-                'email' => $eleve->email,
-                // Aucune connexion visio : ni « connecté », ni aucun autre statut (#1649).
-                'status' => null,
-            ]);
+            ?? LigneSansConnexion::de($seance, $eleve);
         $avant = $ligne->exists && $ligne->mark !== null ? $this->etat($ligne) : null;
 
         $ligne->fill([
             'mark' => $marque,
-            'origin' => AttendanceOrigin::Delegated,
+            'origin' => $calcul?->de($eleve->id)->marque === $marque ? AttendanceOrigin::Visio : AttendanceOrigin::Delegated,
             'delegated_by_id' => $acteur->id,
             'delegated_at' => now(),
         ])->save();

@@ -11,6 +11,7 @@ use App\Models\ESBTPAttendance;
 use App\Models\Institution;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Roster\RosterAuthorityFactory;
 use App\Services\Seances\AutoClose\SeanceClosingService;
 use App\Services\TenantManager;
 use App\Services\Visio\AttendanceLifecycleService;
@@ -90,7 +91,7 @@ final class LesConnexionsVisioSontGardeesTest extends TestCase
         $this->seance->forceFill(['visio_ended_at' => now()->addMinutes(50)])->save();
         Carbon::setTestNow('2026-12-12 10:30:00');
 
-        (new FinalizeSeanceAttendances)->handle(new NullLogger, app(AttendanceLifecycleService::class));
+        (new FinalizeSeanceAttendances)->handle(new NullLogger, app(AttendanceLifecycleService::class), app(RosterAuthorityFactory::class));
 
         self::assertSame([['09:00', '09:50']], $this->intervalles());
     }

@@ -17,9 +17,9 @@ use App\Models\User;
 interface SaisieDeLAppel
 {
     /**
-     * La classe de la séance, chaque élève actif avec sa marque.
+     * La classe de la séance, chaque élève actif avec sa marque, et sa présence calculée depuis la visio (#1885).
      *
-     * @return array{seance_id: int, eleves: list<array{user_id: int, nom: string, mark: ?string, origin: ?string, delegated_at: ?string, presence_visio: ?string}>}
+     * @return array{seance_id: int, seuil_presence: int, eleves: list<array{user_id: int, nom: string, mark: ?string, origin: ?string, delegated_at: ?string, presence_visio: ?string, presence_calculee: array{mark: string, pourcentage: int, minutes: int, minutes_base: int, base: string, provisoire: bool}|null}>}
      *
      * @throws BusinessException
      */

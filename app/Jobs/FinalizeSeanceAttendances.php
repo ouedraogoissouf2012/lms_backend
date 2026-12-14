@@ -5,6 +5,9 @@ namespace App\Jobs;
 use App\Jobs\Concerns\InteractsWithDrainBudget;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
+use App\Services\Attendances\Consignation\KlassciConsignationDesPresences;
+use App\Services\Attendances\Consignation\LocalConsignationDesPresences;
+use App\Services\Roster\RosterAuthorityFactory;
 use App\Services\Visio\AttendanceLifecycleService;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
@@ -45,8 +48,9 @@ class FinalizeSeanceAttendances implements ShouldQueue
      * - Marque les participants 'connected' comme 'disconnected'
      * - Calcule la durée de participation
      * - Enregistre left_at comme heure_fin de la séance
+     * - #1885 lot 2 : écrit les présences calculées, une fois par séance (`Consignation\ConsignationDesPresences`)
      */
-    public function handle(LoggerInterface $logger, AttendanceLifecycleService $lifecycle): void
+    public function handle(LoggerInterface $logger, AttendanceLifecycleService $lifecycle, RosterAuthorityFactory $autorites): void
     {
         $now = Carbon::now();
         $finalizedCount = 0;
@@ -62,13 +66,14 @@ class FinalizeSeanceAttendances implements ShouldQueue
         // LOTS + arrêt souple au budget de drain (#539) : job idempotent — une
         // séance déjà finalisée (plus de participants 'connected') est re-balayée
         // sans effet ; le travail restant reprend au run suivant.
-        Seance::where('is_active', true)
+        Seance::with('institution')->where('is_active', true)
             ->whereNotNull('visio_ended_at')
             ->where('visio_ended_at', '<=', $cutoff)
-            ->chunkById($this->drainChunkSize, function ($seances) use (&$finalizedCount, &$seancesProcessed, &$budgetReached, $startedAt, $logger, $lifecycle) {
+            ->chunkById($this->drainChunkSize, function ($seances) use (&$finalizedCount, &$seancesProcessed, &$budgetReached, $startedAt, $logger, $lifecycle, $autorites) {
                 foreach ($seances as $seance) {
                     $seancesProcessed++;
                     $finalizedCount += $this->finalizeSeance($seance, $logger, $lifecycle);
+                    $this->consigner($seance, $autorites);
                 }
 
                 if ($this->drainBudgetExceeded($startedAt)) {
@@ -126,6 +131,22 @@ class FinalizeSeanceAttendances implements ShouldQueue
         }
 
         return $count;
+    }
+
+    /**
+     * #1885 lot 2 : APRÈS la déconnexion, qui ferme les intervalles. La source est celle de l'école de la SÉANCE : le
+     * job n'entre pas le tenant. Une séance déjà consignée ne relit rien.
+     */
+    private function consigner(Seance $seance, RosterAuthorityFactory $autorites): void
+    {
+        if ($seance->presences_consignees_at !== null) {
+            return;
+        }
+        $autorites->sourceForInstitution(
+            $seance->institution,
+            KlassciConsignationDesPresences::class,
+            LocalConsignationDesPresences::class,
+        )->consigner($seance);
     }
 
     /**

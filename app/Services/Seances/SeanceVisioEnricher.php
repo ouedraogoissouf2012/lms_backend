@@ -8,6 +8,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Services\KlassciProxyService;
 use App\Services\SeanceDetailQueryService;
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -105,6 +106,7 @@ final class SeanceVisioEnricher
                 $seance['visio_room_id'] = $visioData->visio_room_id;
                 $seance['visio_status'] = $visioData->visio_status;
                 $seance['visio_participants_count'] = $visioData->current_participants_count ?? 0;
+                $seance['visio_presences_arretees'] = OuvertureDeLaVisio::presencesArretees($visioData);
 
                 // L'enseignant en BDD locale a priorité (l'API ne le retourne pas toujours)
                 if ($visioData->enseignant_nom) {
@@ -139,6 +141,7 @@ final class SeanceVisioEnricher
         $seance['visio_room_id'] = null;
         $seance['visio_status'] = null;
         $seance['visio_participants_count'] = 0;
+        $seance['visio_presences_arretees'] = false;
     }
 
     /**
@@ -160,7 +163,9 @@ final class SeanceVisioEnricher
         );
 
         return [
-            'can_start' => FenetreVisio::peutDemarrer($heureDebut, $heureFin, $now),
+            // #1888 : des présences arrêtées ferment le démarrage, comme le refuserait `start-visio` (409).
+            'can_start' => FenetreVisio::peutDemarrer($heureDebut, $heureFin, $now)
+                && ! OuvertureDeLaVisio::presencesArretees($visioData),
             'has_started' => $now->greaterThanOrEqualTo($heureDebut),
             'has_ended' => $now->greaterThan($heureFin),
             'is_in_window' => $dansLaFenetre,

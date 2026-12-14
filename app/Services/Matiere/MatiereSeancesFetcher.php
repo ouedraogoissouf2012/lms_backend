@@ -11,6 +11,7 @@ use App\Services\Seances\KlassciEmploiTempsSeances;
 use App\Services\Seances\KlassciPayload;
 use App\Services\Seances\LocalSeanceLookup;
 use App\Services\Seances\SeancesWindow;
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use App\Support\Logging\CaughtExceptionLog;
 use Psr\Log\LoggerInterface;
 use Throwable;
@@ -287,6 +288,7 @@ final class MatiereSeancesFetcher
             $seanceEnrichie['visio_room_id'] = null;
             $seanceEnrichie['visio_participants_count'] = 0;
         }
+        $seanceEnrichie['visio_presences_arretees'] = OuvertureDeLaVisio::presencesArretees($visioData);
 
         return $seanceEnrichie;
     }

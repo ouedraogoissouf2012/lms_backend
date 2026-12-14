@@ -436,7 +436,10 @@ final class AliasDeLaSynchroKlassciTest extends TestCase
     private function seanceQuitteePar(InstitutionMode $mode, string $role, Carbon $depart): Seance
     {
         $ecole = $this->ecoleDuVolet($mode);
-        $seance = Seance::factory()->visioActive()->create(['institution_id' => $ecole->id]);
+        // La visio démarre quand l'enseignant entre : une sortie d'avant le début n'est plus une fin (#1888).
+        $seance = Seance::factory()->visioActive()->create([
+            'institution_id' => $ecole->id, 'visio_started_at' => $depart->copy()->subMinutes(30),
+        ]);
         $compte = User::factory()->for($ecole)->create(['role' => $role]);
         ESBTPAttendance::factory()->create([
             'seance_id' => $seance->id,

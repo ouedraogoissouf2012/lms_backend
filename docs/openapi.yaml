@@ -2920,6 +2920,7 @@ components:
         visio:
           type: object
           nullable: true
+          description: "La visio, en structure imbriquee. `presences_arretees` (booleen, #1888) : les presences de la visio sont consignees ; `start-visio` la refuserait (409 `visio_consignee`), l'ecran n'offre plus « Demarrer »."
         statut:
           type: string
         visio_enabled:
@@ -2945,6 +2946,9 @@ components:
           nullable: true
         visio_participants_count:
           type: integer
+        visio_presences_arretees:
+          type: boolean
+          description: "#1888 : les presences de la visio sont consignees (`presences_consignees_at`). `start-visio` la refuserait (409 `visio_consignee`) : l'ecran n'offre plus « Demarrer ». Meme calcul que `visio.presences_arretees`."
         can_be_edited:
           type: boolean
           description: |
@@ -5851,6 +5855,8 @@ components:
             - enrolment_pending
             - etat_de_validation
             - reserve_non_levee
+            # #1888 : une visio dont les presences sont consignees ne se rouvre plus.
+            - visio_consignee
 
     # #806 — `reason` est FACULTATIF ici : un 401 Sanctum n en porte aucun.
     RefusKlassci:
@@ -12025,6 +12031,11 @@ paths:
 
         La visio passe de `programmee` a `active` ; les eleves de la classe et
         l'enseignant sont avertis (planifie, jamais pendant la requete).
+
+        Un redemarrage (visio terminee par l'enseignant ou par la fermeture
+        automatique, ou second clic) rouvre la MEME visio (#1888) : le premier
+        `visio_started_at` reste, `visio_ended_at` est efface. Une visio dont les
+        presences sont consignees (`presences_consignees_at`) ne se rouvre plus.
       security:
         - sanctum: []
       parameters:
@@ -12078,6 +12089,10 @@ paths:
             min. Fin reelle si connue (programmation KLASSCI, `fin_seance`), sinon
             debut + 2 h pour une seance locale ; une ligne KLASSCI sans fin connue n
             est pas refusee. Rien n est demarre.
+
+            Presences deja consignees (`reason: visio_consignee`, #1888) : la visio
+            ne se rouvre plus ; le message dit de creer une nouvelle seance. Rien n
+            est ecrit.
           content:
             application/json:
               schema:

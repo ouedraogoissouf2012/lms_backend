@@ -10,6 +10,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Services\KlassciProxyService;
 use App\Services\SeancesListQueryService;
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use App\Support\Logging\CaughtExceptionLog;
 use Illuminate\Support\Collection;
 use Psr\Log\LoggerInterface;
@@ -279,6 +280,7 @@ final class TeachingSeancesFetcher
             'visio_active' => $visioData ? $visioData->visio_active : false,
             'visio_status' => $visioData ? $visioData->visio_status : null,
             'visio_room_id' => $visioData ? $visioData->visio_room_id : null,
+            'visio_presences_arretees' => OuvertureDeLaVisio::presencesArretees($visioData),
             // Objet visio (structure imbriquée pour compatibilité)
             'visio' => $visioData ? [
                 'enabled' => $visioData->visio_enabled,
@@ -288,6 +290,7 @@ final class TeachingSeancesFetcher
                 'started_at' => $visioData->visio_started_at,
                 'ended_at' => $visioData->visio_ended_at,
                 'participants_count' => $visioData->current_participants_count ?? 0,
+                'presences_arretees' => OuvertureDeLaVisio::presencesArretees($visioData),
             ] : null,
         ];
     }

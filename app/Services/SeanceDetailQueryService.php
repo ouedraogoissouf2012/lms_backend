@@ -127,13 +127,7 @@ final class SeanceDetailQueryService implements SeanceDetailReader
         // 8. Préparer la réponse
         $response = [
             'seance' => $seance,
-            'visio' => [
-                'enabled' => $seance['visio_enabled'],
-                'type' => $seance['visio_type'],
-                'room_id' => $seance['visio_room_id'],
-                'status' => $seance['visio_status'],
-                'window' => $seance['visio_window'],
-            ],
+            'visio' => $this->visio($seance),
         ];
 
         // 9. Les participants sont visibles QUE pour les enseignants et coordinateurs
@@ -169,5 +163,23 @@ final class SeanceDetailQueryService implements SeanceDetailReader
         $programmation = $details['seance']['programmation'] ?? null;
 
         return is_array($programmation) ? $programmation : null;
+    }
+
+    /**
+     * Le bloc `visio` du détail ; `presences_arretees` (#1888) dit si « Démarrer » serait refusé.
+     *
+     * @param  array<string, mixed>  $seance
+     * @return array<string, mixed>
+     */
+    private function visio(array $seance): array
+    {
+        return [
+            'enabled' => $seance['visio_enabled'],
+            'type' => $seance['visio_type'],
+            'room_id' => $seance['visio_room_id'],
+            'status' => $seance['visio_status'],
+            'presences_arretees' => $seance['visio_presences_arretees'],
+            'window' => $seance['visio_window'],
+        ];
     }
 }

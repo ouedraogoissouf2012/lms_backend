@@ -6,7 +6,6 @@ namespace App\Services\Visio\Lifecycle;
 
 use App\Models\Seance;
 use App\Models\User;
-use App\Services\Attendances\Heures\HeuresEmargees;
 use App\Services\ClasseSyncService;
 use App\Services\Notification\AsyncVisioNotificationDispatcher;
 use App\Services\Seances\FenetreVisio;
@@ -21,10 +20,10 @@ use Throwable;
  *
  * Gère les bornes d'état "session live" du cycle de vie d'une visio
  * (une fois qu'elle a été configurée puis activée) :
- *  - start : l'enseignant démarre la session, status=active, visio_active=true,
- *            re-synchronise la classe par sécurité (idempotent) puis notifie.
- *  - end   : l'enseignant termine la session, status=terminee, visio_active=false,
- *            visio_ended_at=now.
+ *  - start : ouvre LA visio de la séance ({@see OuvertureDeLaVisio}, #1888) : premier début gardé, fin
+ *            effacée ; refus 409 `visio_consignee` si ses présences sont consignées. Re-synchronise la classe
+ *            par sécurité (idempotent) puis notifie.
+ *  - end   : termine la visio par le seul point qui écrit sa fin ({@see FinDeLaVisio}).
  *
  * Ces deux opérations sont les bornes d'état de la même machine (durée
  * d'une session live) — elles vivent ensemble dans un service cohésif,
@@ -42,6 +41,8 @@ final class VisioSessionService
         private readonly VisioActorAuthorization $authorization,
         private readonly LoggerInterface $logger,
         private readonly CaughtExceptionLog $journal,
+        private readonly OuvertureDeLaVisio $ouverture,
+        private readonly FinDeLaVisio $fin,
     ) {}
 
     /**
@@ -59,17 +60,10 @@ final class VisioSessionService
                 return $visio;
             }
 
-            if (! $visio->visio_enabled) {
-                return [
-                    'status' => 400,
-                    'payload' => [
-                        'success' => false,
-                        'message' => 'La visio doit être activée avant de démarrer',
-                    ],
-                ];
+            $refus = $this->ouvrir($visio, $user);
+            if ($refus !== null) {
+                return $refus;
             }
-
-            $this->demarrer($visio, $user);
 
             $this->logger->info('Visio démarrée', [
                 'seance_id' => $seanceId,
@@ -136,12 +130,7 @@ final class VisioSessionService
                 ];
             }
 
-            $visio->update([
-                'visio_status' => 'terminee',
-                'visio_active' => false,
-                'visio_ended_at' => now(),
-                'updated_by' => $user->id,
-            ]);
+            $this->fin->terminer($visio, now(), $user);
 
             $this->logger->info('Visio terminée', [
                 'seance_id' => $seanceId,
@@ -179,18 +168,24 @@ final class VisioSessionService
     }
 
     /**
-     * La visio passe à active, horodatée, avec qui la démarre : les heures de l'enseignant (#1682,
-     * {@see HeuresEmargees}) lisent `visio_demarree_par_id`.
+     * Ouvre la visio ({@see OuvertureDeLaVisio}) ; sinon le refus à relayer : 400 si elle n'est pas activée, 409
+     * `visio_consignee` si ses présences sont arrêtées (#1888).
+     *
+     * @return array{status:int, payload: array<string, mixed>}|null
      */
-    private function demarrer(Seance $visio, User $user): void
+    private function ouvrir(Seance $visio, User $user): ?array
     {
-        $visio->update([
-            'visio_status' => 'active',
-            'visio_active' => true,
-            'visio_started_at' => now(),
-            'visio_demarree_par_id' => $user->id,
-            'updated_by' => $user->id,
-        ]);
+        if (! $visio->visio_enabled) {
+            return [
+                'status' => 400,
+                'payload' => [
+                    'success' => false,
+                    'message' => 'La visio doit être activée avant de démarrer',
+                ],
+            ];
+        }
+
+        return $this->ouverture->ouvrir($visio, $user) ? null : OuvertureDeLaVisio::refus();
     }
 
     /**

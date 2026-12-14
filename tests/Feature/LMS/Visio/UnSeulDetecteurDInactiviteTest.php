@@ -6,6 +6,7 @@ namespace Tests\Feature\LMS\Visio;
 
 use App\Enums\InstitutionMode;
 use App\Jobs\DetectDisconnectedParticipants;
+use App\Models\Classe;
 use App\Models\ConnexionVisio;
 use App\Models\ESBTPAttendance;
 use App\Models\Institution;
@@ -153,6 +154,26 @@ final class UnSeulDetecteurDInactiviteTest extends TestCase
             'status' => 'connected',
             'joined_at' => now()->subMinutes($arriveeIlYa ?? $signalIlYa ?? 0),
             'last_seen_at' => $signalIlYa === null ? null : now()->subMinutes($signalIlYa),
+        ]);
+    }
+
+    /** Un élève actif de la classe (comme `ParticipantsVisioSeanceLocaleTest`). */
+    private function eleve(Institution $ecole, Classe $classe, string $nom): User
+    {
+        $eleve = $this->membre($ecole, 'etudiant');
+        $eleve->forceFill(['name' => $nom])->save();
+        $this->inscrire($eleve, $classe, 'actif');
+
+        return $eleve;
+    }
+
+    /** Une séance LOCALE de l'école, visio active (comme `ParticipantsVisioSeanceLocaleTest`). */
+    private function seanceLocale(Institution $ecole, Classe $classe, User $auteur): Seance
+    {
+        return Seance::factory()->for($ecole)->create([
+            'created_by' => $auteur->id, 'classe_id' => $classe->id, 'date_seance' => now()->subMinutes(30),
+            'is_active' => true, 'visio_enabled' => true, 'visio_status' => 'active', 'visio_started_at' => now()->subMinutes(20),
+            'klassci_seance_id' => null, 'klassci_enseignant_id' => null, 'klassci_classe_id' => null, 'klassci_matiere_id' => null,
         ]);
     }
 }

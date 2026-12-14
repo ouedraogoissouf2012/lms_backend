@@ -56,6 +56,13 @@ redémarrée était donc finalisée **pendant qu'elle tournait** :
      Séance 6 : 09:56:05. Séance 11 : inchangée.
    - **Les deux restent marquées consignées** : `presences_consignees_at` n'est pas touché.
    - Idempotente, sans `down()` qui recréerait le défaut.
+4. **Les écrans savent, avant le clic, si la visio se rouvre** (élargissement validé le 14/12, front#814).
+   - Un seul calcul, `OuvertureDeLaVisio::presencesArretees`, à côté du refus qu'il annonce.
+   - Il est lu par les projections des écrans qui démarrent une visio, dans les deux volets :
+     - `visio.presences_arretees` : calendrier, « Mes séances », détail ;
+     - `visio_presences_arretees` : forme plate, séances à venir, séances d'une matière.
+   - Le détail ferme `window.can_start` une fois les présences arrêtées : le serveur ne propose plus ce qu'il
+     refuserait.
 
 ## Conséquences
 
@@ -63,10 +70,12 @@ redémarrée était donc finalisée **pendant qu'elle tournait** :
   rouverte.
 - Un enseignant coupé par erreur (fermeture automatique sur une coupure réseau) peut redémarrer jusqu'à la
   consignation, soit au moins 30 min après la fin. Après, il fait l'appel à la main ou crée une séance.
-- Le front affiche déjà le motif d'un refus. L'afficher **près du bouton « Démarrer »** (règle R2) relève du front.
+- Le front (#814) lit `presences_arretees` : il propose « Reprendre la visio » avant consignation, et sinon dit quoi
+  faire. Le 409 reste le filet de sécurité ; son motif se lit **sous le bouton** qui l'a déclenché (règle R2).
 - Un second clic sur « Démarrer » ne déplace plus le début, et ne change pas qui a démarré.
 
 ## Preuves
 
-`tests/Feature/LMS/Visio/FinDeLaVisioTest.php` et `RepriseDesVisiosResteesActivesTest.php`, poussés seuls d'abord
-(rouges), puis verts avec le code. Une falsification poussée en CI le confirme (cycle D74).
+`tests/Feature/LMS/Visio/FinDeLaVisioTest.php`, `RepriseDesVisiosResteesActivesTest.php` et
+`PresencesArreteesDansLesEcransTest.php` (une projection par test, et `can_start` faux après l'arrêt). Tous ont été
+poussés seuls d'abord, et vus rouges, puis verts avec le code. Une falsification poussée en CI le confirme (cycle D74).

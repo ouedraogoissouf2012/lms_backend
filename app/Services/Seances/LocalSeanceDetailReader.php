@@ -7,6 +7,7 @@ namespace App\Services\Seances;
 use App\Models\Seance;
 use App\Models\User;
 use App\Services\Enrollment\InscriptionNonActive;
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use App\Support\Catalogue\SourceLocale;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Collection;
@@ -79,6 +80,7 @@ final class LocalSeanceDetailReader implements SeanceDetailReader
             'type' => $ligne->visio_type,
             'room_id' => $ligne->visio_room_id,
             'status' => $ligne->visio_status,
+            'presences_arretees' => OuvertureDeLaVisio::presencesArretees($ligne),
             'window' => $debut === null ? null : $this->visio->buildVisioWindow(
                 $debut->copy(),
                 $debut->copy()->addHours(SeanceCalendarProjection::DUREE_SUPPOSEE_HEURES),

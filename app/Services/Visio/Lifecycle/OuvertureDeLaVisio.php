@@ -59,6 +59,15 @@ final class OuvertureDeLaVisio
         return $ouverte;
     }
 
+    /**
+     * Les présences de cette visio sont-elles arrêtées ? C'est ce que {@see self::ouvrir()} refusera : les écrans le
+     * lisent pour ne plus offrir « Démarrer » (front#814). Le SEUL calcul, réutilisé par toutes les projections.
+     */
+    public static function presencesArretees(?Seance $ligne): bool
+    {
+        return $ligne?->presences_consignees_at !== null;
+    }
+
     /** @return array{status: int, payload: array{success: false, message: string, reason: string}} */
     public static function refus(): array
     {

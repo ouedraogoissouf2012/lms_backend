@@ -2920,6 +2920,7 @@ components:
         visio:
           type: object
           nullable: true
+          description: "La visio, en structure imbriquee. `presences_arretees` (booleen, #1888) : les presences de la visio sont consignees ; `start-visio` la refuserait (409 `visio_consignee`), l'ecran n'offre plus « Demarrer »."
         statut:
           type: string
         visio_enabled:
@@ -2945,6 +2946,9 @@ components:
           nullable: true
         visio_participants_count:
           type: integer
+        visio_presences_arretees:
+          type: boolean
+          description: "#1888 : les presences de la visio sont consignees (`presences_consignees_at`). `start-visio` la refuserait (409 `visio_consignee`) : l'ecran n'offre plus « Demarrer ». Meme calcul que `visio.presences_arretees`."
         can_be_edited:
           type: boolean
           description: |

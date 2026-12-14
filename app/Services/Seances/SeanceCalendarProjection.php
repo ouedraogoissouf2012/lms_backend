@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Seances;
 
 use App\Models\Seance;
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use Carbon\Carbon;
 
 /**
@@ -90,6 +91,7 @@ final class SeanceCalendarProjection
             'visio_started_at' => $seance->visio_started_at?->toISOString(),
             'visio_ended_at' => $seance->visio_ended_at?->toISOString(),
             'visio_participants_count' => $participantsCount,
+            'visio_presences_arretees' => OuvertureDeLaVisio::presencesArretees($seance),
         ];
     }
 
@@ -127,6 +129,7 @@ final class SeanceCalendarProjection
             'started_at' => $seance->visio_started_at?->toISOString(),
             'ended_at' => $seance->visio_ended_at?->toISOString(),
             'participants_count' => $participantsCount,
+            'presences_arretees' => OuvertureDeLaVisio::presencesArretees($seance),
         ];
     }
 }

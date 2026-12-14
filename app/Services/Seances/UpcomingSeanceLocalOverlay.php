@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Seances;
 
+use App\Services\Visio\Lifecycle\OuvertureDeLaVisio;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -50,6 +51,7 @@ final class UpcomingSeanceLocalOverlay
                 'visio_active' => $visio !== null && $visio->visio_active,
                 'visio_started_at' => $visio?->visio_started_at?->toISOString(),
                 'visio_ended_at' => $visio?->visio_ended_at?->toISOString(),
+                'visio_presences_arretees' => OuvertureDeLaVisio::presencesArretees($visio),
             ]);
         });
 

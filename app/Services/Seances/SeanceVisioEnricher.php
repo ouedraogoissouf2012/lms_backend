@@ -164,7 +164,8 @@ final class SeanceVisioEnricher
 
         return [
             // #1888 : des présences arrêtées ferment le démarrage, comme le refuserait `start-visio` (409).
-            'can_start' => FenetreVisio::peutDemarrer($heureDebut, $heureFin, $now),
+            'can_start' => FenetreVisio::peutDemarrer($heureDebut, $heureFin, $now)
+                && ! OuvertureDeLaVisio::presencesArretees($visioData),
             'has_started' => $now->greaterThanOrEqualTo($heureDebut),
             'has_ended' => $now->greaterThan($heureFin),
             'is_in_window' => $dansLaFenetre,

@@ -8,9 +8,11 @@ use App\Enums\Role;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
 use App\Services\Visio\AttendanceLifecycleService;
+use App\Services\Visio\Lifecycle\FinDeLaVisio;
 use App\Support\Logging\CaughtExceptionLog;
 use Carbon\Carbon;
 use Illuminate\Database\DatabaseManager;
+use Illuminate\Database\Eloquent\Builder;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -22,7 +24,8 @@ use Throwable;
  *   1. Calcule le timestamp de fin selon la raison de fermeture
  *   2. Marque tous les participants encore "connected" comme déconnectés
  *      en calculant leur `duration_minutes`
- *   3. Désactive la séance (`visio_active=false`, `visio_ended_at=...`)
+ *   3. Termine la visio par le seul point qui écrit sa fin ({@see FinDeLaVisio}, #1888) : `terminee`,
+ *      inactive, fin jamais avant le début.
  *
  * Toutes les écritures se font sous transaction : en cas d'erreur, on
  * rollback et on relance l'exception pour que le job Laravel applique
@@ -39,6 +42,7 @@ final class SeanceClosingService
         private readonly LoggerInterface $logger,
         private readonly CaughtExceptionLog $journal,
         private readonly AttendanceLifecycleService $lifecycle,
+        private readonly FinDeLaVisio $fin,
     ) {}
 
     /**
@@ -68,10 +72,8 @@ final class SeanceClosingService
                 $this->lifecycle->disconnect($attendance, $endTimestamp);
             }
 
-            // Fermer la séance
-            $seance->visio_active = false;
-            $seance->visio_ended_at = $endTimestamp;
-            $seance->save();
+            // #1888 : avant, le statut n'était pas posé, et la séance restait « active » pour toujours.
+            $this->fin->terminer($seance, $endTimestamp);
 
             $this->db->commit();
 
@@ -80,8 +82,8 @@ final class SeanceClosingService
                 'klassci_seance_id' => $seance->klassci_seance_id,
                 'reason' => $reason,
                 'started_at' => $seance->visio_started_at->toDateTimeString(),
-                'ended_at' => $endTimestamp->toDateTimeString(),
-                'duration_minutes' => $seance->visio_started_at->diffInMinutes($endTimestamp),
+                'ended_at' => $seance->visio_ended_at?->toDateTimeString(),
+                'duration_minutes' => $seance->visio_ended_at === null ? null : $seance->visio_started_at->diffInMinutes($seance->visio_ended_at),
                 'participants_disconnected' => $stillConnected->count(),
             ]);
 
@@ -103,13 +105,16 @@ final class SeanceClosingService
      *   - `teacher_disconnected` → `left_at` le plus récent de l'enseignant.
      *   - `all_disconnected`     → `left_at` le plus récent toutes présences confondues.
      *   - `no_participants` (et défaut) → `$now`.
+     *
+     * Seules comptent les sorties de CETTE visio (`left_at` ≥ son début, #1888) : une sortie d'une session antérieure
+     * datait la fin avant le début.
      */
     private function determineEndTimestamp(Seance $seance, string $reason, Carbon $now): Carbon
     {
         switch ($reason) {
             case 'teacher_disconnected':
                 // Utiliser le left_at de l'enseignant
-                $teacher = ESBTPAttendance::where('seance_id', $seance->id)
+                $teacher = $this->sortiesDeLaVisio($seance)
                     ->whereHas('user', function ($query) {
                         $query->whereIn('role', Role::Enseignant->aliases());
                     })
@@ -120,9 +125,8 @@ final class SeanceClosingService
 
             case 'all_disconnected':
                 // Utiliser le dernier left_at
-                $lastLeftAt = ESBTPAttendance::where('seance_id', $seance->id)
+                $lastLeftAt = $this->sortiesDeLaVisio($seance)
                     ->where('is_observer', false)
-                    ->whereNotNull('left_at')
                     ->max('left_at');
 
                 return $lastLeftAt ? Carbon::parse($lastLeftAt) : $now;
@@ -132,5 +136,17 @@ final class SeanceClosingService
                 // Utiliser maintenant
                 return $now;
         }
+    }
+
+    /**
+     * Les sorties de la visio en cours : celles d'après son début.
+     *
+     * @return Builder<ESBTPAttendance>
+     */
+    private function sortiesDeLaVisio(Seance $seance): Builder
+    {
+        return ESBTPAttendance::where('seance_id', $seance->id)
+            ->whereNotNull('left_at')
+            ->where('left_at', '>=', $seance->visio_started_at);
     }
 }

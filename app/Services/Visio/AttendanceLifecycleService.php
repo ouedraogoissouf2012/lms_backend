@@ -29,7 +29,7 @@ final class AttendanceLifecycleService
      * la détection). Mais un participant coupé reçoit un 404 à son heartbeat suivant (toutes les 30 s), et le front
      * ferme alors sa salle : il est sorti du cours. 5 min, c'est 10 signaux manqués.
      */
-    public const SEUIL_INACTIVITE_MINUTES = 3;
+    public const SEUIL_INACTIVITE_MINUTES = 5;
 
     public function __construct(
         private readonly LoggerInterface $logger,

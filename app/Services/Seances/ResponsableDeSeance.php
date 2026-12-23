@@ -41,7 +41,7 @@ final class ResponsableDeSeance
     /** Le compte qui anime la séance : son responsable, à défaut son auteur. */
     public static function idDe(Seance $seance): ?int
     {
-        $id = $seance->getAttribute('responsable_id') ?? $seance->created_by;
+        $id = $seance->created_by;
 
         return is_numeric($id) ? (int) $id : null;
     }

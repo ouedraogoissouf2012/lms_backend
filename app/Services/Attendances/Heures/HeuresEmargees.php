@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Attendances\Heures;
 
 use App\Models\Seance;
+use App\Services\Seances\ResponsableDeSeance;
 use App\Services\Seances\SeanceCalendarProjection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Carbon;
@@ -16,7 +17,7 @@ use Illuminate\Support\Carbon;
  * Une séance compte sa durée PRÉVUE (fin prévue − début ; sans fin prévue, ou une fin qui ne suit pas le début,
  * {@see SeanceCalendarProjection::DUREE_SUPPOSEE_HEURES}) si sa visio a été démarrée par SON enseignant et s'est
  * terminée, à la main ou automatiquement. Sinon, 0. L'enseignant d'une séance d'une école créée depuis le LMS est son
- * auteur (`created_by`) : seul l'enseignant crée une séance (décision du 17/11).
+ * responsable, à défaut son auteur ({@see ResponsableDeSeance}, #1908) : la gestion programme aussi des séances.
  *
  * Une séance démarrée avant le relevé du démarreur (`visio_demarree_par_id`, #1682) n'a pas d'auteur connu : elle
  * compte 0, sans reconstitution ({@see self::AUTEUR_INCONNU}).
@@ -40,7 +41,7 @@ final class HeuresEmargees
         return match (true) {
             $seance->visio_started_at === null => self::NON_DEMARREE,
             $seance->visio_demarree_par_id === null => self::AUTEUR_INCONNU,
-            $seance->created_by === null || (int) $seance->visio_demarree_par_id !== (int) $seance->created_by => self::PAR_UN_AUTRE,
+            ResponsableDeSeance::idDe($seance) !== (int) $seance->visio_demarree_par_id => self::PAR_UN_AUTRE,
             $seance->visio_ended_at === null => self::NON_TERMINEE,
             default => self::COMPTEE,
         };

@@ -6,6 +6,7 @@ namespace App\Services\Attendances\Heures;
 
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Seances\ResponsableDeSeance;
 use App\Services\Visio\VisioActorAuthorization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -54,8 +55,11 @@ final class LocalHeuresDeLEnseignant implements HeuresDeLEnseignant
     {
         $ecole = (int) $gestion->institution_id;
         $seances = $this->passees($ecole, Carbon::parse($filtres->du)->startOfDay(), Carbon::parse($filtres->au)->endOfDay())
-            ->whereNotNull('created_by')
-            ->when($filtres->enseignantId !== null, static fn (Builder $q) => $q->where('created_by', $filtres->enseignantId))
+            // #1908 : l'enseignant d'une séance est son responsable, à défaut son auteur (ResponsableDeSeance).
+            ->where(static fn (Builder $q) => $q->whereNotNull('responsable_id')->orWhereNotNull('created_by'))
+            ->when($filtres->enseignantId !== null, static function (Builder $q) use ($filtres): void {
+                ResponsableDeSeance::limiter($q, (int) $filtres->enseignantId);
+            })
             ->when($filtres->classeId !== null, static fn (Builder $q) => $q->where('classe_id', $filtres->classeId))
             ->when($filtres->matiereId !== null, static fn (Builder $q) => $q->where('matiere_id', $filtres->matiereId))
             ->get();
@@ -74,10 +78,11 @@ final class LocalHeuresDeLEnseignant implements HeuresDeLEnseignant
      */
     private function parEnseignant(Collection $seances, int $ecole): array
     {
+        $parEnseignant = $seances->groupBy(static fn (Seance $s): int => (int) ResponsableDeSeance::idDe($s))->sortKeys();
         $noms = User::query()->withoutGlobalScope('institution')->where('institution_id', $ecole)
-            ->whereIn('id', $seances->pluck('created_by')->unique()->all())->pluck('name', 'id')->all();
+            ->whereIn('id', $parEnseignant->keys()->all())->pluck('name', 'id')->all();
         $lignes = [];
-        foreach ($seances->groupBy('created_by')->sortKeys() as $id => $siennes) {
+        foreach ($parEnseignant as $id => $siennes) {
             $lignes[] = [
                 'enseignant_id' => (int) $id,
                 'nom' => is_string($noms[$id] ?? null) ? $noms[$id] : null,

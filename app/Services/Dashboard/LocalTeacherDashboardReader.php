@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Classe\LocalTeacherClassesReader;
 use App\Services\Matiere\LocalTeacherMatieresReader;
 use App\Services\Seances\LocalSeancesListReader;
+use App\Services\Seances\ResponsableDeSeance;
 use App\Services\Seances\SeanceCalendarProjection;
 use App\Support\Catalogue\SourceLocale;
 use Illuminate\Support\Carbon;
@@ -21,8 +22,8 @@ use Illuminate\Support\Carbon;
  * - `matieres` et `classes` : celles de l'enseignant (lots 1 et 2), les classes
  *   avec leur effectif actif ;
  * - `prochaines_seances` : ses séances des {@see self::JOURS} prochains jours (lot 3d) ;
- * - `statistiques.heures` : ses séances, comptées sur `created_by` comme dans le
- *   lot 3d (D119). Une séance locale n'a pas d'heure de fin : elle ne compte pour
+ * - `statistiques.heures` : ses séances, celles dont il est le responsable, à défaut
+ *   l'auteur ({@see ResponsableDeSeance}, #1908), comme dans le lot 3d (D119). Une séance locale n'a pas d'heure de fin : elle ne compte pour
  *   effectuée qu'après sa fin ESTIMÉE, et la réponse le dit (`fin_estimee`).
  *
  * `evaluations` est ABSENT, et non vide : la fenêtre d'une évaluation locale
@@ -51,8 +52,8 @@ final class LocalTeacherDashboardReader implements TeacherDashboardReader
             'data' => [
                 'matieres' => $this->matieres->getMatieresForUser($teacher),
                 'classes' => $this->classes->listFor($teacher),
-                // L'auteur passé ramène aussi le coordinateur à SES séances : la
-                // lecture rend toute l'école à la gestion, puis filtre sur cet auteur.
+                // L'enseignant passé ramène aussi le coordinateur à SES séances : la
+                // lecture rend toute l'école à la gestion, puis filtre sur lui (#1908).
                 'prochaines_seances' => $this->seances->getUpcomingForUser($teacher, self::JOURS, $teacher->id, null)['data'],
                 'statistiques' => ['heures' => $this->heures($teacher)],
             ],
@@ -71,12 +72,12 @@ final class LocalTeacherDashboardReader implements TeacherDashboardReader
         }
 
         // Le même périmètre que la lecture des séances du lot 3d : l'établissement
-        // explicite, les séances actives, celles dont il est l'auteur.
+        // explicite, les séances actives, celles qu'il anime.
         $siennes = Seance::query()
             ->where('institution_id', $institution)
             ->where('is_active', true)
-            ->where('created_by', $teacher->id)
             ->whereNotNull('date_seance');
+        ResponsableDeSeance::limiter($siennes, (int) $teacher->id);
 
         $finEstimeePassee = Carbon::now()->subHours(SeanceCalendarProjection::DUREE_SUPPOSEE_HEURES);
 

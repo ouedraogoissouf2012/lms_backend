@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Collection;
  * | Appelant | Séances lues |
  * |---|---|
  * | gestion (`isManager()`) | toutes celles de l'école |
- * | enseignant | les siennes : `created_by`, la règle de l'historique |
+ * | enseignant | celles qu'il anime : son responsable, à défaut son auteur ({@see ResponsableDeSeance}, #1908) |
  * | apprenant, et tout rôle non reconnu (#941) | celles de ses classes à inscription ACTIVE (D57), moins celles qu'il a masquées |
  *
  * Toutes les lectures sont bornées EXPLICITEMENT à l'établissement : le scope
@@ -51,7 +51,9 @@ final class SeancesLocalesVisibles
         }
 
         if ($user->isTeacher()) {
-            return $seances->where('created_by', $user->id);
+            ResponsableDeSeance::limiter($seances, (int) $user->id);
+
+            return $seances;
         }
 
         return $this->deSesClasses($seances, $user, $institution);
@@ -107,8 +109,9 @@ final class SeancesLocalesVisibles
     }
 
     /**
-     * Les séances lues, dans la forme du calendrier. Le nom des auteurs, les
-     * classes et les matières sont lus en une requête chacun.
+     * Les séances lues, dans la forme du calendrier. Le nom des enseignants (le
+     * responsable de chaque séance, à défaut son auteur, #1908), les classes et
+     * les matières sont lus en une requête chacun.
      *
      * Chaque carte dit si CE lecteur peut la modifier (`can_be_edited`, #1121), à
      * la même source que la modification : le front n'a rien à déduire.
@@ -118,20 +121,21 @@ final class SeancesLocalesVisibles
      */
     public function projeter(Collection $lues, int $institution, User $lecteur): array
     {
-        $auteurs = User::query()
+        $enseignants = User::query()
             ->where('institution_id', $institution)
-            ->whereIn('id', $lues->pluck('created_by')->filter()->unique()->values()->all())
+            ->whereIn('id', $lues->map(static fn (Seance $s): ?int => ResponsableDeSeance::idDe($s))->filter()->unique()->values()->all())
             ->pluck('name', 'id');
 
         $classes = $this->classesDe($lues->pluck('classe_id')->filter()->unique()->values()->all(), $institution);
         $matieres = $this->matieresDe($lues->pluck('matiere_id')->filter()->unique()->values()->all(), $institution);
 
-        return array_values($lues->map(function (Seance $seance) use ($auteurs, $classes, $matieres, $lecteur): array {
-            $auteur = $seance->created_by !== null ? $auteurs->get($seance->created_by) : null;
+        return array_values($lues->map(function (Seance $seance) use ($enseignants, $classes, $matieres, $lecteur): array {
+            $responsable = ResponsableDeSeance::idDe($seance);
+            $enseignant = $responsable !== null ? $enseignants->get($responsable) : null;
             $classe = $seance->classe_id !== null ? ($classes[$seance->classe_id] ?? null) : null;
             $matiere = $seance->matiere_id !== null ? ($matieres[$seance->matiere_id] ?? null) : null;
 
-            return $this->projection->project($seance, SeanceIdentite::locale($seance, is_string($auteur) ? $auteur : null, $classe, $matiere))
+            return $this->projection->project($seance, SeanceIdentite::locale($seance, is_string($enseignant) ? $enseignant : null, $classe, $matiere))
                 + [
                     'can_be_edited' => $this->modification->peutModifier($seance, $lecteur),
                     // front#719 : ce lecteur peut-il faire l'appel ? La porte de l'appel le dit.

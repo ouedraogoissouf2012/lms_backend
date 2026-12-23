@@ -31,8 +31,9 @@ use Illuminate\Database\Eloquent\Builder;
  * ## Les deux identités
  *
  * - L'enseignant : la règle de propriété des séances,
- *   {@see VisioActorAuthorization::limitToTeacherSeances()} (`created_by`, ou ses
- *   identités KLASSCI pour une séance miroir d'une école basculée). Pas une seconde règle.
+ *   {@see VisioActorAuthorization::limitToTeacherSeances()} (le responsable d'une séance
+ *   locale, à défaut son auteur, #1908 ; ou ses identités KLASSCI pour une séance miroir
+ *   d'une école basculée). Pas une seconde règle.
  * - La classe : `classe_id`, ou `klassci_classe_id` = son `klassci_id` (#1709), chacune
  *   dans son espace. Aucun test du mode : c'est la donnée qui porte l'identité.
  *

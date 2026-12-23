@@ -103,6 +103,10 @@ final class ResponsableDeSeanceLocaleTest extends TestCase
             ->assertJsonPath('data.*.id', [$seance->id]);
         $this->asTenant($this->enseignante)->getJson("/api/lms/seances/{$seance->id}/details")->assertOk()
             ->assertJsonPath('data.seance.enseignant.id', $this->enseignante->id);
+        // Ajouté avec le correctif : les participants du détail nomment aussi la responsable.
+        $this->asTenant($this->admin)->getJson("/api/lms/seances/{$seance->id}/details")->assertOk()
+            ->assertJsonPath('data.seance.enseignant.id', $this->enseignante->id)
+            ->assertJsonPath('data.participants.teacher.id', $this->enseignante->id);
     }
 
     public function test_l_enseignante_active_et_demarre_la_visio(): void

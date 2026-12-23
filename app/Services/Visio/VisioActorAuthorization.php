@@ -6,6 +6,7 @@ namespace App\Services\Visio;
 
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Seances\ResponsableDeSeance;
 use Illuminate\Database\Eloquent\Builder;
 
 final class VisioActorAuthorization
@@ -56,8 +57,10 @@ final class VisioActorAuthorization
                 && (int) $teacher->klassci_enseignant_id === (int) $seance->klassci_enseignant_id;
         }
 
-        return $seance->created_by !== null
-            && (int) $seance->created_by === (int) $teacher->id;
+        // #1908 : sans identité KLASSCI, la séance est à son RESPONSABLE, à défaut à son auteur.
+        $responsable = ResponsableDeSeance::idDe($seance);
+
+        return $responsable !== null && $responsable === (int) $teacher->id;
     }
 
     /**
@@ -85,9 +88,11 @@ final class VisioActorAuthorization
                 if ($identite !== null) {
                     $proprietaire->where($seances->qualifyColumn('klassci_enseignant_id'), $identite);
                 }
-                $proprietaire->orWhere(static fn (Builder $locale): Builder => $locale
-                    ->whereNull($seances->qualifyColumn('klassci_enseignant_id'))
-                    ->where($seances->qualifyColumn('created_by'), $teacher->id));
+                $proprietaire->orWhere(static function (Builder $locale) use ($seances, $teacher): void {
+                    $locale->whereNull($seances->qualifyColumn('klassci_enseignant_id'));
+                    // #1908 : son responsable, à défaut son auteur, comme teacherOwns().
+                    ResponsableDeSeance::limiter($locale, (int) $teacher->id);
+                });
             });
     }
 }

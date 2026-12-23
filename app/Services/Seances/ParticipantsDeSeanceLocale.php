@@ -13,8 +13,9 @@ use App\Services\Audience\ClasseAudienceSource;
  * ({@see LocalSeanceDetailReader}) et par `GET …/participants`. Chaque route garde
  * sa forme ; aucune ne recompte à sa façon.
  *
- * - L'enseignant est l'AUTEUR de la séance, cherché dans l'établissement de la
- *   séance. Sans auteur valide (aucun, ou d'un autre établissement) : `null`, jamais
+ * - L'enseignant est le RESPONSABLE de la séance, à défaut son auteur
+ *   ({@see ResponsableDeSeance::enseignantDe()}, #1908), cherché dans l'établissement de
+ *   la séance. Sans compte valide (aucun, ou d'un autre établissement) : `null`, jamais
  *   un enseignant fictif.
  * - Les élèves : les élèves actifs de la classe de la séance
  *   ({@see ClasseAudienceSource::studentsOf()}).
@@ -25,20 +26,17 @@ final class ParticipantsDeSeanceLocale
     public function __construct(private readonly ClasseAudienceSource $audience) {}
 
     /**
-     * @return array{auteur: User|null, eleves: list<User>, total: int}
+     * @return array{enseignant: User|null, eleves: list<User>, total: int}
      */
     public function de(Seance $seance): array
     {
-        $auteur = is_numeric($seance->created_by)
-            ? User::query()->where('institution_id', $seance->institution_id)->find((int) $seance->created_by)
-            : null;
-        $auteur = $auteur instanceof User ? $auteur : null;
+        $enseignant = ResponsableDeSeance::enseignantDe($seance);
         $eleves = array_values($this->audience->studentsOf($seance)->all());
 
         return [
-            'auteur' => $auteur,
+            'enseignant' => $enseignant,
             'eleves' => $eleves,
-            'total' => ($auteur === null ? 0 : 1) + count($eleves),
+            'total' => ($enseignant === null ? 0 : 1) + count($eleves),
         ];
     }
 }

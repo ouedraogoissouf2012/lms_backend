@@ -17,8 +17,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Qui voit quoi (D119) : {@see SeancesLocalesVisibles}, la règle partagée avec le
  * détail d'une séance.
  *
- * Une séance locale n'a pas de colonne « enseignant » : seulement son auteur et
- * sa classe. Une séance sans classe n'est montrée à aucun apprenant.
+ * L'enseignant d'une séance locale est son responsable, à défaut son auteur
+ * ({@see ResponsableDeSeance}, #1908). Une séance sans classe n'est montrée à
+ * aucun apprenant.
  *
  * Toutes les lectures sont bornées EXPLICITEMENT à l'établissement : le scope
  * global est fail-open sans tenant. Seules les séances actives d'une fenêtre
@@ -39,10 +40,10 @@ final class LocalSeancesListReader implements SeancesListReader
         $seances = [];
         if (is_int($institution)) {
             $visibles = $this->visibles->pour($user, $institution);
-            // Comme dans l'école créée depuis KLASSCI : l'auteur ne filtre que
+            // Comme dans l'école créée depuis KLASSCI : l'enseignant ne filtre que
             // pour la gestion ; la classe, pour tous, dans ce qu'ils voient déjà.
             if ($teacherId !== null && $user->isManager()) {
-                $visibles->where('created_by', $teacherId);
+                ResponsableDeSeance::limiter($visibles, $teacherId);
             }
             if ($classeId !== null) {
                 $visibles->where('classe_id', $classeId);
@@ -78,7 +79,10 @@ final class LocalSeancesListReader implements SeancesListReader
 
         [$dateDebut, $dateFin] = SeancesWindow::rolling();
 
-        return $this->lire($user, $this->visibles->bornees($institution)->where('created_by', $user->id), $dateDebut, $dateFin, $institution);
+        $siennes = $this->visibles->bornees($institution);
+        ResponsableDeSeance::limiter($siennes, (int) $user->id);
+
+        return $this->lire($user, $siennes, $dateDebut, $dateFin, $institution);
     }
 
     public function getMyClassesForUser(User $user): array

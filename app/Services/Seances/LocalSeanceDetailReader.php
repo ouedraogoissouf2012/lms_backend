@@ -21,8 +21,8 @@ use Illuminate\Database\Eloquent\Collection;
  *   cache (404, comme une séance inexistante). Seule exception : l'apprenant
  *   qu'une inscription ACTIVE aurait admis reçoit le 409 `enrolment_not_active`
  *   du tableau de bord ({@see InscriptionNonActive}, #1095).
- * - `seance` : sa forme de calendrier (classe, matière, auteur comme enseignant,
- *   horaires avec `heure_fin_estimee`).
+ * - `seance` : sa forme de calendrier (classe, matière, responsable comme enseignant,
+ *   à défaut l'auteur, #1908 ; horaires avec `heure_fin_estimee`).
  * - `visio` : la fenêtre se calcule sur le début et la fin ESTIMÉE ; pas de
  *   fenêtre sans date.
  * - `participants` : pour le personnel seulement, comme dans l'école KLASSCI ;
@@ -98,7 +98,7 @@ final class LocalSeanceDetailReader implements SeanceDetailReader
         $lus = $this->participantsLocaux->de($ligne);
 
         return [
-            'teacher' => $lus['auteur'] === null ? null : ['id' => (int) $lus['auteur']->id, 'nom' => (string) $lus['auteur']->name],
+            'teacher' => $lus['enseignant'] === null ? null : ['id' => (int) $lus['enseignant']->id, 'nom' => (string) $lus['enseignant']->name],
             'students' => array_map(static fn (User $eleve): array => ['id' => (int) $eleve->id, 'nom' => (string) $eleve->name], $lus['eleves']),
             'total' => $lus['total'],
         ];

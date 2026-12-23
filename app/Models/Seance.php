@@ -58,6 +58,7 @@ class Seance extends Model implements MirroredFromKlassci
         'emploi_du_temps_ligne_id',
         'visio_participants_count',
         'created_by',
+        'responsable_id', // #1908 : l'enseignant qui anime une séance locale (ResponsableDeSeance)
         'updated_by',
         'is_active',
         'archived_at',

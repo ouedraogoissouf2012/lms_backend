@@ -50,8 +50,9 @@ final readonly class SeanceIdentite
     /**
      * La classe est celle que désigne `classe_id`, lue dans l'établissement :
      * son libellé et ses inscriptions actives, jamais le `classe_nom` libre de
-     * la séance. L'auteur tient lieu d'enseignant ; à défaut (séance miroir d'une
-     * école basculée, sans auteur local), le nom que la séance porte.
+     * la séance. L'enseignant est son responsable, à défaut son auteur
+     * ({@see ResponsableDeSeance}, #1908) ; sans l'un ni l'autre (séance miroir
+     * d'une école basculée, sans auteur local), le nom que la séance porte.
      *
      * La matière, de même, est celle que désigne `matiere_id` : son libellé
      * actuel ; à défaut, le nom libre que la séance porte.
@@ -65,7 +66,7 @@ final readonly class SeanceIdentite
             $seance->classe_id,
             $seance->matiere_id,
             $matiere ?? $seance->matiere_nom ?? self::SANS_VALEUR,
-            $seance->created_by,
+            ResponsableDeSeance::idDe($seance),
             $auteur ?? $seance->enseignant_nom ?? self::SANS_ENSEIGNANT,
             $classe['nom'] ?? $seance->classe_nom ?? self::SANS_VALEUR,
             $classe['effectif'] ?? 0,

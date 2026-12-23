@@ -30,8 +30,7 @@ final class ParticipantsDeSeanceLocale
      */
     public function de(Seance $seance): array
     {
-        $enseignant = User::query()->where('institution_id', $seance->institution_id)->find($seance->created_by);
-        $enseignant = $enseignant instanceof User ? $enseignant : null;
+        $enseignant = ResponsableDeSeance::enseignantDe($seance);
         $eleves = array_values($this->audience->studentsOf($seance)->all());
 
         return [

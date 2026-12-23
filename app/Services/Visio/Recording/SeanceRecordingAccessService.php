@@ -71,7 +71,7 @@ final class SeanceRecordingAccessService
             return true;
         }
 
-        $responsable = is_numeric($seance->created_by) ? (int) $seance->created_by : null;
+        $responsable = ResponsableDeSeance::idDe($seance);
         $acteur = $user->getKey();
 
         return $responsable !== null

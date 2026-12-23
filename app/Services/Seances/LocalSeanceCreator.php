@@ -6,6 +6,7 @@ namespace App\Services\Seances;
 
 use App\Exceptions\BusinessException;
 use App\Exceptions\ConflitDHoraireException;
+use App\Models\Matiere;
 use App\Models\Seance;
 use App\Models\User;
 use App\Services\Seances\Conflits\ConflitsDHoraire;
@@ -32,10 +33,16 @@ use RuntimeException;
  *
  * ## Type, fin et conflits d'horaire (#1668)
  *
- * Le type et la fin sont facultatifs : sans fin, aucune n'est écrite. L'auteur est
- * l'enseignant de la séance (`created_by`) : un chevauchement avec ses séances ou celles
- * de la classe est refusé ({@see ConflitsDHoraire}), sous verrou, dans la transaction de
- * l'écriture.
+ * Le type et la fin sont facultatifs : sans fin, aucune n'est écrite. Un chevauchement
+ * avec les séances de son enseignant ou celles de la classe est refusé
+ * ({@see ConflitsDHoraire}), sous verrou, dans la transaction de l'écriture.
+ *
+ * ## L'auteur et le responsable (#1908)
+ *
+ * L'auteur reste `created_by`, pour la traçabilité. L'enseignant de la séance est son
+ * RESPONSABLE ({@see ResponsableDeSeance::pourLaCreation()}) : l'enseignant qui la crée, ou,
+ * quand la gestion la programme, le formateur que la classe a pour cette matière. Sans
+ * responsable, la séance reste à son auteur, comme {@see ResponsableDeSeance::idDe()} la lit.
  *
  * @see docs/adr/2026-09-19-846-01-seance-locale-et-sa-classe.md
  */
@@ -44,6 +51,7 @@ final class LocalSeanceCreator implements CreationDeSeance
     public function __construct(
         private readonly AttributsDeSeanceLocale $attributs,
         private readonly ConflitsDHoraire $conflits,
+        private readonly ResponsableDeSeance $responsables,
         private readonly ConnectionInterface $db,
     ) {}
 
@@ -62,13 +70,17 @@ final class LocalSeanceCreator implements CreationDeSeance
         $debut = $this->attributs->instant($payload['date_seance'] ?? null);
         $finRecue = $payload['fin_seance'] ?? null;
         $fin = is_string($finRecue) && $finRecue !== '' ? $this->attributs->instant($finRecue) : null;
-        $attributs = $this->attributsDeLaSeance($author, $payload, $classeId, $debut, $fin);
+        $matiere = $this->attributs->matiereDeLEtablissement($payload['matiere_id'] ?? null, $author->institution_id);
+        $this->attributs->exigerLeCouple($classeId, $matiere?->id);
+        $responsable = $this->responsables->pourLaCreation($author, $classeId, $matiere?->id);
+        $attributs = $this->attributsDeLaSeance($author, $responsable, $payload, $classeId, $matiere, $debut, $fin);
         // La porte de l'API refuse un compte sans établissement : l'entier est celui de l'école.
         $creneau = $this->conflits->creneau(
             (int) $author->institution_id,
             CarbonImmutable::parse($debut),
             $fin !== null ? CarbonImmutable::parse($fin) : null,
-            $author,
+            // L'enseignant de la séance : son responsable, à défaut son auteur (ResponsableDeSeance::idDe).
+            $responsable ?? $author,
             $classeId,
         );
         // La règle `boolean` admet true, 1 et "1" : les trois forcent.
@@ -93,10 +105,15 @@ final class LocalSeanceCreator implements CreationDeSeance
      *
      * @throws BusinessException
      */
-    private function attributsDeLaSeance(User $author, array $payload, ?int $classeId, string $debut, ?string $fin): array
-    {
-        $matiere = $this->attributs->matiereDeLEtablissement($payload['matiere_id'] ?? null, $author->institution_id);
-        $this->attributs->exigerLeCouple($classeId, $matiere?->id);
+    private function attributsDeLaSeance(
+        User $author,
+        ?User $responsable,
+        array $payload,
+        ?int $classeId,
+        ?Matiere $matiere,
+        string $debut,
+        ?string $fin,
+    ): array {
         $nomLibre = is_string($payload['matiere_nom'] ?? null) ? $payload['matiere_nom'] : null;
 
         return [
@@ -110,6 +127,7 @@ final class LocalSeanceCreator implements CreationDeSeance
             'classe_nom' => is_string($payload['classe_nom'] ?? null) ? $payload['classe_nom'] : null,
             'classe_id' => $classeId,
             'created_by' => $author->id,
+            'responsable_id' => $responsable?->id,
             'klassci_seance_id' => null,
             'klassci_enseignant_id' => null,
             'klassci_matiere_id' => null,

@@ -316,3 +316,21 @@ L'élève (E2), la correction (E3) et les pages qui comptent les évaluations (E
 - **Reste ouvert** : le basculement de la visio (`toggle-visio`) garde son 401 sans jeton ; la liste des participants et
   le rattachement d'un enregistrement d'une séance locale (#929, « hors périmètre ») ; le côté enseignant de #917
   (« Mes classes », `classes_concernees`).
+
+## Amendement : le responsable d'une séance locale (2026-12-23, #1908)
+
+La grille D119 et « Qui active » lisaient l'enseignant d'une séance locale dans son auteur (`created_by`), « car une
+séance locale n'a pas de colonne enseignant ». La recette du 22/12 (VIS03, VIS05, VIS06, SEA01) l'a invalidé : une
+séance programmée par l'administration gardait l'admin pour enseignant, et l'enseignante affectée au couple classe +
+matière ne la voyait pas et ne pouvait pas la démarrer.
+
+- **La colonne existe désormais** : `seances.responsable_id`. L'auteur reste `created_by`, pour la traçabilité.
+- **Qui la reçoit** (`ResponsableDeSeance::pourLaCreation`) : l'enseignant qui crée sa séance ; quand la gestion la
+  programme, le formateur que la classe a pour cette matière (`classe_matiere`), s'il est un enseignant de
+  l'établissement ; sinon aucun, la séance reste à la gestion. Elle est fixée à la création.
+- **Qui l'est** (`ResponsableDeSeance::idDe` et sa forme requête `limiter`) : `responsable_id`, à défaut `created_by`.
+  Le repli garde la règle d'avant là où aucun responsable n'est écrit (séance d'un enseignant antérieure, emploi du
+  temps, miroir KLASSCI sans identité d'enseignant). La grille D119 de l'enseignant, le filtre `teacher_id` de la
+  gestion, `VisioActorAuthorization` (instance et requête) et les conflits d'horaire la lisent.
+- **Reprise** : la migration `2026_12_23_100000` donne leur responsable aux séances locales que la gestion a créées,
+  sans toucher aux séances d'un enseignant, aux séances KLASSCI ni aux présences.

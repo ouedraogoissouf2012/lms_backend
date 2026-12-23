@@ -31,8 +31,9 @@ use Illuminate\Database\ConnectionInterface;
  *
  * #1668 : le type et la fin se modifient aussi. Un changement de début, de fin ou de
  * classe est refusé s'il fait chevaucher la séance ({@see ConflitsDHoraire}) ; la séance
- * ne se gêne pas elle-même. Son enseignant est son auteur (`created_by`) : une séance
- * miroir sans auteur n'est vérifiée que pour sa classe (dette déclarée en PR).
+ * ne se gêne pas elle-même. Son enseignant est son responsable, à défaut son auteur
+ * ({@see ResponsableDeSeance}, #1908) : une séance miroir sans l'un ni l'autre n'est
+ * vérifiée que pour sa classe (dette déclarée en PR).
  */
 final class LocalModificationDeSeance implements ModificationDeSeance
 {
@@ -108,10 +109,8 @@ final class LocalModificationDeSeance implements ModificationDeSeance
         if ($fin !== null && $fin <= $debut) {
             throw new BusinessException('La fin de la séance doit suivre son début.', 422, null, self::FIN_AVANT_DEBUT_REASON);
         }
-        $auteur = $seance->created_by !== null
-            ? User::query()->where('institution_id', $seance->institution_id)->find($seance->created_by)
-            : null;
-        $creneau = $this->conflits->creneau((int) $seance->institution_id, $debut, $fin, $auteur, $seance->classe_id, (int) $seance->id);
+        $enseignant = ResponsableDeSeance::enseignantDe($seance);
+        $creneau = $this->conflits->creneau((int) $seance->institution_id, $debut, $fin, $enseignant, $seance->classe_id, (int) $seance->id);
 
         $this->conflits->verrouiller($creneau);
         $this->conflits->exigerAucun($creneau, $acteur, $forcer);

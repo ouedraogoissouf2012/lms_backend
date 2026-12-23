@@ -10,6 +10,7 @@ use App\Models\Classe;
 use App\Models\Seance;
 use App\Models\User;
 use App\Services\Audience\ClasseAudienceSource;
+use App\Services\Seances\ResponsableDeSeance;
 use Illuminate\Support\Collection;
 use Psr\Log\LoggerInterface;
 
@@ -130,8 +131,9 @@ final class VisioNotificationTargets
 
     /**
      * L'enseignant à avertir, cherché dans l'établissement de la séance : son
-     * enseignant KLASSCI (`klassci_enseignant_id`), sinon l'AUTEUR de la séance
-     * désignée par son id local (`created_by`), s'il est enseignant.
+     * enseignant KLASSCI (`klassci_enseignant_id`), sinon le RESPONSABLE de la séance
+     * désignée par son id local, à défaut son auteur ({@see ResponsableDeSeance},
+     * #1908), s'il est enseignant.
      *
      * @param  array<string, mixed>  $seanceData
      */
@@ -152,8 +154,9 @@ final class VisioNotificationTargets
             return $comptes->where('klassci_enseignant_id', $klassci)->whereIn('role', Role::Enseignant->aliases())->first();
         }
 
-        $auteur = Seance::query()->withoutGlobalScope('institution')->whereKey($id)->value('created_by');
-        $compte = is_numeric($auteur) ? $comptes->whereKey((int) $auteur)->first() : null;
+        $seance = Seance::query()->withoutGlobalScope('institution')->whereKey($id)->first(['id', 'created_by', 'responsable_id']);
+        $enseignant = $seance instanceof Seance ? ResponsableDeSeance::idDe($seance) : null;
+        $compte = $enseignant !== null ? $comptes->whereKey($enseignant)->first() : null;
 
         return $compte?->isTeacher() === true ? $compte : null;
     }

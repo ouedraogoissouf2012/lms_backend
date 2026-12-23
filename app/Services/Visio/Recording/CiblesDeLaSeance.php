@@ -14,7 +14,7 @@ use App\Services\Roster\RosterAuthorityFactory;
  * Où ranger l'enregistrement d'une séance : sa matière, sa classe, son enseignant (#1483).
  *
  * Une séance KLASSCI les désigne dans l'espace KLASSCI (`klassci_*`), une séance locale par
- * ses colonnes locales (`matiere_id`, `classe_id`, `created_by`). L'implémentation se choisit
+ * ses colonnes locales (`matiere_id`, `classe_id`, son responsable à défaut `created_by`, #1908). L'implémentation se choisit
  * par le MODE de l'école, au seul {@see RosterAuthorityFactory} : jamais
  * par la nullité d'une colonne.
  *

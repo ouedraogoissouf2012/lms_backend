@@ -2916,7 +2916,7 @@ components:
           description: "Ecole creee depuis le LMS : la classe designee par la seance. `id` est l'id de `/proxy/classes` (`null` sans classe) ; `nom` est son libelle et `effectif` ses inscriptions actives."
         enseignant:
           type: object
-          description: "Ecole creee depuis le LMS : l'auteur de la seance ; `id` est l'id de son compte, celui du filtre `teacher_id`."
+          description: "Ecole creee depuis le LMS : le responsable de la seance, a defaut son auteur (#1908) ; `id` est l'id de son compte, celui du filtre `teacher_id`."
         visio:
           type: object
           nullable: true
@@ -2956,7 +2956,7 @@ components:
             /lms/seances/{seanceId}`) ? Calcule par le serveur, a la meme source
             que la modification. Ecole creee depuis KLASSCI : toujours `false`, y
             compris pour une seance creee dans le LMS. Ecole creee depuis le LMS :
-            `true` si le lecteur en est l'auteur ou la gere, que la seance n'est
+            `true` si le lecteur en est le responsable ou la gere, que la seance n'est
             pas passee et que sa visio n'est pas en cours.
         can_take_attendance:
           type: boolean
@@ -2965,7 +2965,7 @@ components:
             /lms/seances/{seanceId}/appel`) ? Calcule par la porte de l'appel.
             Ecole creee depuis KLASSCI : toujours `false` (l'appel s'y fait dans
             KLASSCI). Ecole creee depuis le LMS : `true` si le lecteur en est
-            l'auteur ou la gere, et que la seance a commence.
+            le responsable ou la gere, et que la seance a commence.
 
     # Les enseignants de l'etablissement (lot 3b).
     EnseignantsAnnuaire:
@@ -3619,6 +3619,7 @@ components:
             - type_seance
             - fin_seance
             - created_by
+            - responsable_id
             - institution_id
             - is_active
             - klassci_seance_id
@@ -3657,6 +3658,11 @@ components:
               nullable: true
             created_by:
               type: integer
+              description: "L'auteur de la seance, garde pour la tracabilite (#1908)."
+            responsable_id:
+              type: integer
+              nullable: true
+              description: "#1908 : l'enseignant qui anime la seance. L'enseignant qui la cree ; quand la gestion la programme, le formateur que la classe a pour cette matiere (`classe_matiere`) ; nul sans formateur affecte, la seance reste alors a la gestion."
             institution_id:
               type: integer
             is_active:
@@ -3976,7 +3982,7 @@ components:
     VisioGestionRefusee:
       type: object
       additionalProperties: false
-      description: "Le compte ne gere pas la visio de cette seance : ni son auteur, ni le personnel de gestion de l'etablissement."
+      description: "Le compte ne gere pas la visio de cette seance : ni son responsable (a defaut son auteur, #1908), ni le personnel de gestion de l'etablissement."
       required:
         - success
         - message
@@ -9841,7 +9847,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: "Ni l'auteur de la seance ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          description: "Ni le responsable de la seance (a defaut son auteur, #1908) ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:
@@ -9874,7 +9880,7 @@ paths:
             minimum: 1
       summary: "Saisir ou corriger l'appel d'une seance"
       description: |
-        #1649. L'auteur de la seance ou la gestion marque present, absent, en
+        #1649. Le responsable de la seance (a defaut son auteur, #1908) ou la gestion marque present, absent, en
         retard ou excuse, pour les seuls eleves ACTIFS de la classe, des le DEBUT
         de la seance. La marque porte son origine (`delegated`), qui l'a posee et
         quand ; une transaction pour le lot. L'historique reste corrigeable, et
@@ -9922,7 +9928,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: "Ni l'auteur de la seance ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          description: "Ni le responsable de la seance (a defaut son auteur, #1908) ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:
@@ -9957,7 +9963,7 @@ paths:
       operationId: genererCodeEmargement
       summary: "Generer le code d'emargement d'une seance"
       description: |
-        #1680. L'auteur de la seance ou la gestion genere un code de 6
+        #1680. Le responsable de la seance (a defaut son auteur, #1908) ou la gestion genere un code de 6
         caracteres dictables, valable de 60 a 1440 minutes, avec un seuil de
         retard facultatif (minutes apres le debut). Le code est rendu en clair
         UNE seule fois ; il est garde en empreinte (HMAC). Ecole KLASSCI : 409.
@@ -10000,7 +10006,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: "Ni l'auteur de la seance ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          description: "Ni le responsable de la seance (a defaut son auteur, #1908) ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:
@@ -10066,7 +10072,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: "Ni l'auteur de la seance ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          description: "Ni le responsable de la seance (a defaut son auteur, #1908) ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:
@@ -10133,7 +10139,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '403':
-          description: "Ni l'auteur de la seance ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          description: "Ni le responsable de la seance (a defaut son auteur, #1908) ni la gestion, role hors du personnel ; aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:
@@ -10875,7 +10881,7 @@ paths:
         chaque champ est facultatif, seuls les champs recus changent. La
         matiere ne se change pas.
 
-        **Ecole creee depuis le LMS.** L'auteur de la seance ou la gestion de
+        **Ecole creee depuis le LMS.** Le responsable de la seance (a defaut son auteur, #1908) ou la gestion de
         l'etablissement (la regle de la suppression) modifie le titre, la date
         (ISO 8601 avec decalage) et la classe. Les regles de la creation
         s'appliquent : la classe de l'etablissement, au programme de la matiere
@@ -10961,7 +10967,7 @@ paths:
         chaque champ est facultatif, seuls les champs recus changent. La
         matiere ne se change pas.
 
-        **Ecole creee depuis le LMS.** L'auteur de la seance ou la gestion de
+        **Ecole creee depuis le LMS.** Le responsable de la seance (a defaut son auteur, #1908) ou la gestion de
         l'etablissement (la regle de la suppression) modifie le titre, la date
         (ISO 8601 avec decalage) et la classe. Les regles de la creation
         s'appliquent : la classe de l'etablissement, au programme de la matiere
@@ -12069,7 +12075,7 @@ paths:
       description: |
         Reserve aux roles enseignant et coordinateur. Seul qui gere la seance
         agit : son enseignant (`klassci_enseignant_id` en mode KLASSCI,
-        `created_by` pour une seance locale) ou le personnel de gestion de
+        son responsable pour une seance locale, a defaut son auteur, #1908) ou le personnel de gestion de
         l'etablissement (`VisioActorAuthorization::canManage`). La seance se lit
         en local, dans les deux types d'ecole, sans appel KLASSCI.
 
@@ -12158,7 +12164,7 @@ paths:
       description: |
         Reserve aux roles enseignant et coordinateur. Seul qui gere la seance
         agit : son enseignant (`klassci_enseignant_id` en mode KLASSCI,
-        `created_by` pour une seance locale) ou le personnel de gestion de
+        son responsable pour une seance locale, a defaut son auteur, #1908) ou le personnel de gestion de
         l'etablissement (`VisioActorAuthorization::canManage`). La seance se lit
         en local, dans les deux types d'ecole, sans appel KLASSCI.
 
@@ -12227,7 +12233,7 @@ paths:
       description: |
         Reserve aux roles enseignant et coordinateur. Seul qui gere la seance
         agit : son enseignant (`klassci_enseignant_id` en mode KLASSCI,
-        `created_by` pour une seance locale) ou le personnel de gestion de
+        son responsable pour une seance locale, a defaut son auteur, #1908) ou le personnel de gestion de
         l'etablissement (`VisioActorAuthorization::canManage`). La seance se lit
         en local, dans les deux types d'ecole, sans appel KLASSCI.
 

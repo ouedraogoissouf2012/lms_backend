@@ -9,6 +9,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Models\UserClass;
 use App\Services\Enrollment\EnrollmentSource;
+use App\Services\Seances\ResponsableDeSeance;
 
 final class SeanceRecordingAccessService
 {
@@ -40,7 +41,8 @@ final class SeanceRecordingAccessService
     }
 
     /**
-     * Propriétaire par l'identité KLASSCI, OU par `created_by`.
+     * Propriétaire par l'identité KLASSCI, OU, sans elle, par son responsable, à défaut son auteur
+     * (`ResponsableDeSeance::idDe`, #1908) : la règle de `VisioActorAuthorization::teacherOwns`.
      *
      * Le critère n'est pas inventé ici : `ManagerSeancesLocalFetcher:47-50`
      * l'applique déjà, et `TeachingSeancesFetcher` écrit les deux colonnes
@@ -69,12 +71,12 @@ final class SeanceRecordingAccessService
             return true;
         }
 
-        $createur = $seance->created_by;
+        $responsable = ResponsableDeSeance::idDe($seance);
         $acteur = $user->getKey();
 
-        return is_numeric($createur)
+        return $responsable !== null
             && is_numeric($acteur)
-            && (int) $createur === (int) $acteur;
+            && $responsable === (int) $acteur;
     }
 
     private function ownsByKlassciIdentity(Seance $seance, User $user): bool

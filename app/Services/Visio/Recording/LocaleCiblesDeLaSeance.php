@@ -8,19 +8,20 @@ use App\Enums\RecordingFailureReason;
 use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\Seance;
-use App\Models\User;
 use App\Services\Seances\LocalSeanceCreator;
+use App\Services\Seances\ResponsableDeSeance;
 
 /**
  * Les cibles d'une séance d'école AUTONOME (#1483) : ses colonnes locales, celles qu'écrit
  * {@see LocalSeanceCreator}. Rien n'y est jamais rangé dans `klassci_*`.
  *
- * ## L'enseignant est `created_by`
+ * ## L'enseignant est son responsable, à défaut son auteur
  *
  * La règle de `VisioActorAuthorization::teacherOwns` et de `SeanceRecordingAccessService` :
- * pour une séance sans identité KLASSCI, son propriétaire est son auteur. Un auteur absent ou
- * hors de l'école donne `[]`, donc AUCUN candidat : jamais une recherche élargie, qui
- * enverrait la vidéo dans le cours d'un collègue de la même matière (#707).
+ * pour une séance sans identité KLASSCI, son propriétaire est son responsable, à défaut son
+ * auteur ({@see ResponsableDeSeance}, #1908). Un compte absent ou hors de l'école donne `[]`,
+ * donc AUCUN candidat : jamais une recherche élargie, qui enverrait la vidéo dans le cours
+ * d'un collègue de la même matière (#707).
  */
 final class LocaleCiblesDeLaSeance implements CiblesDeLaSeance
 {
@@ -49,16 +50,14 @@ final class LocaleCiblesDeLaSeance implements CiblesDeLaSeance
     }
 
     /**
-     * Jamais `null` : une séance locale déclare toujours son enseignant, son auteur.
+     * Jamais `null` : une séance locale déclare toujours son enseignant.
      *
      * @return list<int>
      */
     public function enseignants(Seance $seance): array
     {
-        $auteur = is_numeric($seance->created_by)
-            ? User::query()->where('institution_id', $seance->institution_id)->whereKey((int) $seance->created_by)->value('id')
-            : null;
+        $enseignant = ResponsableDeSeance::enseignantDe($seance);
 
-        return is_numeric($auteur) ? [(int) $auteur] : [];
+        return $enseignant === null ? [] : [(int) $enseignant->id];
     }
 }

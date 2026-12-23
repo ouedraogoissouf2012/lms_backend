@@ -8,6 +8,7 @@ use App\Http\Controllers\API\LMS\LMSSeancesHistoryController;
 use App\Models\ESBTPAttendance;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Seances\ResponsableDeSeance;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -89,8 +90,9 @@ final class SeancesHistoryQueryService
                             static fn (Builder $q): Builder => $q->whereRaw('1 = 0'),
                         );
                 })->orWhere(function (Builder $local) use ($user): void {
-                    $local->whereNull('klassci_enseignant_id')
-                        ->where('created_by', $user->id);
+                    $local->whereNull('klassci_enseignant_id');
+                    // #1908 : son responsable, à défaut son auteur, comme VisioActorAuthorization::teacherOwns().
+                    ResponsableDeSeance::limiter($local, (int) $user->id);
                 });
             });
         }

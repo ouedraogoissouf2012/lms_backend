@@ -69,18 +69,29 @@ final class LesDocumentsDeScolariteTest extends TestCase
         self::assertSame('CS-2026-0001', DB::table('documents_emis')->where('institution_id', $autre->id)->value('numero'));
     }
 
+    /**
+     * #1923 : le nom de l'école porte EXPRÈS une apostrophe. Faker en produit au hasard (« O'Keefe PLC ») ; le
+     * gabarit l'échappe (`&#039;`), comme il se doit, et l'assertion qui comparait le texte brut rougissait au
+     * hasard. Le cas est joué à chaque exécution, et non plus laissé au tirage.
+     */
     public function test_la_page_imprimee_porte_l_ecole_l_eleve_la_classe_le_numero_et_la_verification(): void
     {
         [$ecole, $gestion] = $this->ecole();
+        $ecole->update(['name' => "Lycée d'Abidjan"]);
         $eleve = $this->eleveInscrit($ecole, 'Awa <Kaboré>', '6e A');
         $this->emettre($gestion, $eleve, 'attestation_frequentation')->assertOk();
 
         $document = DocumentEmis::query()->withoutGlobalScopes()->firstOrFail();
         $page = view('documents.scolarite', ['document' => $document])->render();
 
-        foreach ([$ecole->name, 'Awa &lt;Kaboré&gt;', '6e A', 'AF-2026-0001', $document->code_verification, '/documents/verification/'] as $attendu) {
-            self::assertStringContainsString($attendu, $page);
+        // Le TEXTE rendu, entités décodées, porte les valeurs telles quelles (#1923) : la page brute les échappe.
+        $texte = html_entity_decode($page, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        foreach ([$ecole->name, 'Awa <Kaboré>', '6e A', 'AF-2026-0001', $document->code_verification, '/documents/verification/'] as $attendu) {
+            self::assertStringContainsString($attendu, $texte);
         }
+        // Et l'échappement reste prouvé sur la page brute : un nom ne s'y glisse jamais comme balise.
+        self::assertStringContainsString('Awa &lt;Kaboré&gt;', $page);
+        self::assertStringNotContainsString('Awa <Kaboré>', $page);
         self::assertStringNotContainsString('taux', mb_strtolower($page), 'Aucun taux de présence fabriqué (dette tracée, lot 6).');
     }
 

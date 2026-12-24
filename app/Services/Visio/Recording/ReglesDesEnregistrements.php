@@ -81,7 +81,7 @@ final class ReglesDesEnregistrements
             lanceur: $lanceur,
             diffuse: $diffuse,
             // Sans Diffusion, la Réutilisation n'ouvre rien : elle n'est pas lue.
-            reutilisable: $diffuse && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Reutilisation, $seance, $recording->started_at),
+            reutilisable: $diffuse && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Reutilisation, $seance),
             classeId: $classeId,
             jourDuCours: $this->jourDuCours($recording),
         );

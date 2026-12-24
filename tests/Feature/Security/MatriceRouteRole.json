@@ -920,6 +920,16 @@
     ],
     "GET api/lms/seances/{seanceId}/details": "*",
     "GET api/lms/seances/{seanceId}/recording": "*",
+    "GET api/lms/seances/{seanceId}/recording/intervenants": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/seances/{seanceId}/visio-participants": [
         "enseignant",
         "teacher",
@@ -1551,6 +1561,16 @@
     ],
     "GET api/v1/lms/seances/{seanceId}/details": "*",
     "GET api/v1/lms/seances/{seanceId}/recording": "*",
+    "GET api/v1/lms/seances/{seanceId}/recording/intervenants": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/lms/seances/{seanceId}/visio-participants": [
         "enseignant",
         "teacher",
@@ -2466,6 +2486,16 @@
     ],
     "POST api/lms/seances/{seanceId}/join": "*",
     "POST api/lms/seances/{seanceId}/leave": "*",
+    "POST api/lms/seances/{seanceId}/recording/intervenants": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/lms/seances/{seanceId}/recording/start": [
         "enseignant",
         "teacher",
@@ -3246,6 +3276,16 @@
     ],
     "POST api/v1/lms/seances/{seanceId}/join": "*",
     "POST api/v1/lms/seances/{seanceId}/leave": "*",
+    "POST api/v1/lms/seances/{seanceId}/recording/intervenants": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "POST api/v1/lms/seances/{seanceId}/recording/start": [
         "enseignant",
         "teacher",

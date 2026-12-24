@@ -63,7 +63,19 @@ Décision du user (24/12) : faire appliquer chaque case.
      appliquée à la présence. Les deux replis (création de la ligne, première synchronisation) sont des bornes
      hautes : une ligne n'est jamais écrite avant l'arrivée qu'elle constate. Ils ne font jamais paraître un élève
      présent plus tôt qu'il ne l'était.
-   - La Réutilisation des APPRENANTS entendus s'y ajoutera avec la PR-3.
+7. **L'apprenant entendu (PR-3, décision du user du 24/12).** Pendant l'enregistrement, les micros des apprenants
+   sont coupés d'office par le client du modérateur (modération audio de Jitsi, front). Le modérateur ne rend la
+   parole qu'à un apprenant qui a accordé sa Captation ET sa Diffusion : `IntervenantsDeLEnregistrement` le vérifie
+   (`POST /lms/seances/{id}/recording/intervenants`, 422 `captation_absente` ou `diffusion_absente`, 409 hors
+   enregistrement, 422 `hors_de_la_visio`). Il consigne alors l'apprenant dans `seance_recording_intervenants`.
+   - Le modérateur est celui du jeton de la salle (`VisioActorAuthorization::canManage` : l'enseignant de la
+     séance, la gestion). Il lit la Captation et la Diffusion des apprenants connectés
+     (`GET …/recording/intervenants`).
+   - Les retraits d'un intervenant comptent comme ceux du lanceur (`ReglesDesEnregistrements`). Sa Diffusion
+     retirée masque la vidéo au groupe. Sa Réutilisation absente ou retirée la masque aux élèves arrivés après le
+     cours. La gestion et le lanceur voient toujours.
+   - Le serveur ne peut pas empêcher un modérateur de rendre la parole depuis le menu natif de Jitsi sans passer
+     par cette route : l'application est celle de l'écran du modérateur (front). Déclaré.
 
 ## Conséquences et limites, déclarées
 
@@ -78,4 +90,3 @@ Décision du user (24/12) : faire appliquer chaque case.
   transaction du rattachement), le chapitre n'est pas encore un enregistrement gouverné. Si cette écriture échoue,
   il le reste. Dette tracée : rattacher et lier dans la même transaction.
 - Un chapitre `jibri` sans ligne `seance_recordings` (téléversé, ou rattaché à la main) n'est pas gouverné ici.
-- Les cases de l'élève (Captation, Diffusion, Réutilisation des apprenants entendus) relèvent de la PR-3.

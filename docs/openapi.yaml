@@ -4315,6 +4315,23 @@ components:
             reutilisation:
               type: boolean
 
+    IntervenantDeLEnregistrement:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            intervenant:
+              type: object
+              properties:
+                user_id:
+                  type: integer
+                seance_recording_id:
+                  type: integer
+
     SchoolRegistrationRequestInput:
       type: object
       required:
@@ -11543,6 +11560,164 @@ paths:
           $ref: '#/components/responses/EtablissementDesactive'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /lms/seances/{seanceId}/recording/intervenants:
+    get:
+      tags:
+        - Visio
+      summary: "Lire la Captation et la Diffusion des apprenants presents (moderateur)"
+      description: |
+        #1917. Reserve au moderateur de la salle : l'enseignant de la seance ou
+        le personnel de gestion de l'etablissement
+        (`VisioActorAuthorization::canManage`). Liste les apprenants connectes a
+        la visio (observateurs exclus) avec leur Captation et leur Diffusion,
+        lues a l'instant. `peut_parler` vaut vrai quand les deux sont accordees.
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI. L'id local est lu d'abord."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Les apprenants presents et leurs consentements."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      enregistrement_en_cours:
+                        type: boolean
+                      apprenants:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            user_id:
+                              type: integer
+                            nom:
+                              type: string
+                            captation:
+                              type: boolean
+                            diffusion:
+                              type: boolean
+                            peut_parler:
+                              type: boolean
+                            a_eu_la_parole:
+                              type: boolean
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: |
+            Etablissement desactive, role non admis (`seances.gerer`), ou, avec
+            `reason: actor_not_authorized`, compte qui ne gere pas la seance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Seance introuvable (`reason: seance_introuvable`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+        - Visio
+      summary: "Donner la parole a un apprenant pendant l'enregistrement"
+      description: |
+        #1917. Le moderateur rend la parole a un apprenant connecte a la visio
+        pendant qu'un enregistrement tourne. Refusee si l'apprenant n'a pas
+        accorde sa Captation ou sa Diffusion. Sinon l'apprenant est consigne
+        comme intervenant de l'enregistrement : ses retraits ulterieurs de
+        Diffusion ou de Reutilisation masquent la video comme ceux du lanceur.
+        Idempotent : 201 a la premiere parole, 200 ensuite.
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI. L'id local est lu d'abord."
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+              properties:
+                user_id:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: "L'apprenant etait deja intervenant de cet enregistrement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntervenantDeLEnregistrement'
+        '201':
+          description: "L'apprenant est consigne comme intervenant."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IntervenantDeLEnregistrement'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: |
+            Etablissement desactive, role non admis (`seances.gerer`), ou, avec
+            `reason: actor_not_authorized`, compte qui ne gere pas la seance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Seance introuvable (`reason: seance_introuvable`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Aucun enregistrement en cours (`reason: aucun_enregistrement_en_cours`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Charge invalide, ou parole refusee : `reason` vaut
+            `captation_absente`, `diffusion_absente` ou `hors_de_la_visio`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /lms/seances/local/{seanceId}:
     delete:

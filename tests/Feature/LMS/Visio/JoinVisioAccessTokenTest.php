@@ -149,8 +149,8 @@ final class JoinVisioAccessTokenTest extends TestCase
      * en décodant le jeton côté client, ce qui ferait de l'interface un second
      * juge de l'autorisation.
      *
-     * Le serveur calcule déjà cette autorité pour décider du statut de
-     * modérateur. On la rend, on ne la recalcule pas.
+     * #1918 : ce droit est celui que `recording/start` applique (l'enseignant propriétaire), pas le statut de
+     * modérateur. Le coordinateur modère la salle, mais ne peut pas enregistrer : le drapeau le dit.
      */
     public function test_le_droit_d_enregistrer_accompagne_le_jeton(): void
     {
@@ -159,7 +159,7 @@ final class JoinVisioAccessTokenTest extends TestCase
 
         $this->postJson("/api/lms/seances/{$seance->id}/join")
             ->assertOk()
-            ->assertJsonPath('data.can_manage_recording', true);
+            ->assertJsonPath('data.can_manage_recording', false);
     }
 
     public function test_un_eleve_ne_recoit_pas_le_droit_d_enregistrer(): void
@@ -174,18 +174,15 @@ final class JoinVisioAccessTokenTest extends TestCase
     }
 
     /**
-     * L'invariant qui donne sa valeur au champ : il ne peut pas diverger du jeton.
-     *
-     * Deux sources séparées pour la même question — « cette personne peut-elle
-     * commander Jibri ? » — finiraient par se contredire : l'interface offrirait
-     * un bouton que la salle refuse, ou masquerait un droit réellement accordé.
-     * C'est la leçon de #673, où le LMS et Jitsi tenaient deux vérités.
+     * #1918 : le droit d'enregistrer et le statut de modérateur sont deux questions. Le coordinateur modère
+     * (`moderator: "true"`) sans pouvoir enregistrer ; l'élève ne fait ni l'un ni l'autre. Le drapeau n'a qu'une
+     * source, celle de `recording/start` (LeDroitDEnregistrerSuitLaPermissionTest le prouve sous vrai jeton).
      */
-    public function test_le_droit_expose_est_exactement_celui_du_jeton(): void
+    public function test_le_droit_expose_est_celui_de_start_et_non_le_statut_de_moderateur(): void
     {
         $seance = $this->activeSeance();
 
-        foreach ([['coordinateur', 'chef@example.test'], ['etudiant', 'autre@example.test']] as [$role, $email]) {
+        foreach ([['coordinateur', 'chef@example.test', 'true'], ['etudiant', 'autre@example.test', 'false']] as [$role, $email, $moderateur]) {
             if ($role === 'etudiant') {
                 $this->fakeEnrolledStudents([$email]);
             }
@@ -194,11 +191,8 @@ final class JoinVisioAccessTokenTest extends TestCase
             $reponse = $this->postJson("/api/lms/seances/{$seance->id}/join")->assertOk();
             $claims = $this->claims((string) $reponse->json('data.visio_token'));
 
-            self::assertSame(
-                $claims['context']['user']['moderator'] === 'true',
-                $reponse->json('data.can_manage_recording'),
-                "le droit rendu a l'interface diverge du jeton pour le role {$role}",
-            );
+            self::assertSame($moderateur, $claims['context']['user']['moderator'], "statut de modérateur du role {$role}");
+            self::assertFalse($reponse->json('data.can_manage_recording'), "le role {$role} ne lance pas l'enregistrement");
         }
     }
 
@@ -216,7 +210,7 @@ final class JoinVisioAccessTokenTest extends TestCase
         $this->postJson("/api/lms/seances/{$seance->id}/join")
             ->assertOk()
             ->assertJsonPath('data.visio_token_available', false)
-            ->assertJsonPath('data.can_manage_recording', true);
+            ->assertJsonPath('data.can_manage_recording', false);
     }
 
     // ───────────────────── Aucun jeton sans autorisation ─────────────────────

@@ -58,8 +58,9 @@ final class VisioJoinContractTest extends TestCase
     {
         yield 'élève inscrit' => ['eleve', false];
         yield 'enseignant de la séance' => ['enseignant', true];
-        yield 'coordinateur, en observateur' => ['coordinateur', true];
-        yield 'admin' => ['admin', true];
+        // #1918 : la gestion modère la salle, mais seul l'enseignant de la séance lance l'enregistrement.
+        yield 'coordinateur, en observateur' => ['coordinateur', false];
+        yield 'admin' => ['admin', false];
     }
 
     #[DataProvider('entrants')]

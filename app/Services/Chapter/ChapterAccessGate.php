@@ -7,6 +7,7 @@ namespace App\Services\Chapter;
 use App\Models\Chapter;
 use App\Models\ChapterProgress;
 use App\Models\KnowledgeCheck;
+use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 
 /**
  * Règle d'accès séquentiel aux chapitres — ex-`ChapterProgress::canAccessChapter`
@@ -15,9 +16,14 @@ use App\Models\KnowledgeCheck;
  * Un chapitre est accessible si le chapitre précédent est complété, ou si le
  * précédent est un quiz obligatoire réussi. Le premier chapitre est toujours
  * accessible.
+ *
+ * #1917 : le « précédent » est le précédent que l'élève VOIT. Un enregistrement dont la Diffusion
+ * est refusée est sauté, sinon l'élève resterait bloqué derrière un chapitre qu'il ne peut pas ouvrir.
  */
 final class ChapterAccessGate
 {
+    public function __construct(private readonly DiffusionDesEnregistrements $diffusion) {}
+
     /**
      * L'utilisateur peut-il accéder à ce chapitre ?
      */
@@ -32,6 +38,7 @@ final class ChapterAccessGate
         }
 
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
+            ->whereNotIn('id', $this->masques($chapter))
             ->whereNotNull('order')
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
@@ -73,6 +80,7 @@ final class ChapterAccessGate
     public function blockingQuiz(Chapter $chapter): ?array
     {
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
+            ->whereNotIn('id', $this->masques($chapter))
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
             ->first();
@@ -96,5 +104,13 @@ final class ChapterAccessGate
             'quiz_title' => $quiz->title,
             'passing_score' => $quiz->passing_score,
         ];
+    }
+
+    /** @return list<int> Les chapitres de la leçon qu'un élève ne voit pas. */
+    private function masques(Chapter $chapter): array
+    {
+        return $this->diffusion->masquesAuxApprenants(
+            Chapter::where('lesson_id', $chapter->lesson_id)->pluck('id'),
+        );
     }
 }

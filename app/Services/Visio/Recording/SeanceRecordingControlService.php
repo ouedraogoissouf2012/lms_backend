@@ -26,6 +26,7 @@ final class SeanceRecordingControlService
         private readonly AuditLogger $audit,
         private readonly RecordingConsentGuard $consents,
         private readonly RecordingCapacityGuard $capacity,
+        private readonly DiffusionDesEnregistrements $diffusion,
     ) {}
 
     /**
@@ -49,7 +50,7 @@ final class SeanceRecordingControlService
         $recording = $this->latestRecording($seance);
         $created = false;
         if ($recording === null || ! $recording->status->isActive()) {
-            $claimed = $this->capacity->claimSlotFor($seance, fn (): array => $this->openRecording($seance));
+            $claimed = $this->capacity->claimSlotFor($seance, fn (): array => $this->openRecording($seance, $user));
 
             if ($claimed === null) {
                 return $this->fail(409, self::CAPACITY_MESSAGE);
@@ -76,12 +77,14 @@ final class SeanceRecordingControlService
      *
      * @return array{0: SeanceRecording, 1: bool}
      */
-    private function openRecording(Seance $seance): array
+    private function openRecording(Seance $seance, User $user): array
     {
         try {
             $recording = SeanceRecording::query()->create([
                 'seance_id' => $seance->id,
                 'institution_id' => $seance->institution_id,
+                // Le lanceur : sa case « Diffusion » décide qui revoit la vidéo (#1917).
+                'started_by_user_id' => $user->id,
                 'status' => SeanceRecordingStatus::Recording,
                 'started_at' => now(),
             ]);
@@ -149,7 +152,13 @@ final class SeanceRecordingControlService
             $this->auditRecording('visio_recording_read', $seance, $recording);
         }
 
-        return $this->ok($this->stateCache->stateFor($seance, $recording));
+        $state = $this->stateCache->stateFor($seance, $recording);
+        // L'adresse suit la règle de la vidéo (#1917) ; l'état partagé en cache reste entier.
+        if ($recording !== null && ! $this->diffusion->adresseServiePour($recording, $user)) {
+            $state['url'] = null;
+        }
+
+        return $this->ok($state);
     }
 
     private function resolveSeance(int $seanceId): ?Seance

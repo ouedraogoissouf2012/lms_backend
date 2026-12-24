@@ -6,15 +6,19 @@ namespace App\Services\Chapter;
 
 use App\Models\Chapter;
 use App\Models\ChapterProgress;
+use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 
 /**
  * Calcul du pourcentage de progression d'une leçon (par chapitres) pour un
  * utilisateur — ex-`ChapterProgress::getLessonProgress` (H2 audit, §5).
  *
- * 2 requêtes fixes (chapitres + progressions keyBy) — pas de N+1.
+ * 2 requêtes fixes (chapitres + progressions keyBy) — pas de N+1. #1917 : plus celles des
+ * enregistrements de la leçon, dont un refus de Diffusion retire la vidéo du compte de l'élève.
  */
 final class LessonChapterProgressCalculator
 {
+    public function __construct(private readonly DiffusionDesEnregistrements $diffusion) {}
+
     /**
      * @return array{
      *     total_chapters:int,
@@ -26,6 +30,8 @@ final class LessonChapterProgressCalculator
     public function calculate(int $userId, int $lessonId): array
     {
         $chapters = Chapter::where('lesson_id', $lessonId)->ordered()->get();
+        $masques = $this->diffusion->masquesAuxApprenants($chapters->modelKeys());
+        $chapters = $chapters->reject(static fn (Chapter $chapter): bool => in_array($chapter->id, $masques, true))->values();
         $totalChapters = $chapters->count();
 
         if ($totalChapters === 0) {

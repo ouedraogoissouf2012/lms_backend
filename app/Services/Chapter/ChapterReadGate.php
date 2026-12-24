@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Enrollment\EnrollmentSource;
 use App\Services\Enrollment\InscriptionNonActive;
 use App\Services\Search\TeacherOwnershipScope;
+use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 
 /**
  * #621 — lecture d'un chapitre : même frontière que #482 (classe de l'étudiant).
@@ -26,12 +27,16 @@ use App\Services\Search\TeacherOwnershipScope;
  * admis, mais dont la ligne n'est pas active (D57), reçoit
  * {@see LectureDeLecon::InscriptionNonActive} : il n'a toujours aucun accès, et son
  * refus dit ce motif. La ressource ne se révèle qu'à l'élève de SA classe.
+ *
+ * #1917 : un enregistrement dont le lanceur refuse la Diffusion est inexistant (404) pour tout
+ * autre lecteur que la gestion et ce lanceur ({@see DiffusionDesEnregistrements}).
  */
 final class ChapterReadGate
 {
     public function __construct(
         private readonly EnrollmentSource $classes,
         private readonly TeacherOwnershipScope $auteurs,
+        private readonly DiffusionDesEnregistrements $diffusion,
     ) {}
 
     public function canRead(?Chapter $chapter, ?User $user): bool
@@ -64,8 +69,11 @@ final class ChapterReadGate
 
         // L'enseignant comme l'élève : la règle de la leçon du chapitre.
         $lesson = $chapter->relationLoaded('lesson') ? $chapter->lesson : $chapter->lesson()->first();
+        $lecture = $this->lectureLecon($lesson, $user);
 
-        return $this->lectureLecon($lesson, $user);
+        return $lecture === LectureDeLecon::Admise && $this->diffusion->masque($chapter, $user)
+            ? LectureDeLecon::Introuvable
+            : $lecture;
     }
 
     public function lectureLecon(?Lesson $lesson, ?User $user): LectureDeLecon

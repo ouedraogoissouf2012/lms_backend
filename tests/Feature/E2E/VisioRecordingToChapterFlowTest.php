@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\E2E;
 
+use App\Enums\ConsentPurpose;
 use App\Enums\LessonStatus;
 use App\Enums\SeanceRecordingStatus;
 use App\Models\Chapter;
@@ -15,6 +16,7 @@ use App\Models\Seance;
 use App\Models\SeanceRecording;
 use App\Models\User;
 use App\Models\UserClass;
+use App\Services\Visio\Recording\RecordingConsentGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -186,8 +188,13 @@ final class VisioRecordingToChapterFlowTest extends TestCase
             'titre' => 'Cours filmé',
         ]);
 
+        // #1917 : l'enseignant qui a lancé l'enregistrement a accordé la Diffusion, sans quoi la
+        // vidéo n'est pas diffusée aux élèves (LaDiffusionDeLEnseignantTest).
+        app(RecordingConsentGuard::class)->record($this->teacher, $this->teacher, ConsentPurpose::Diffusion, true);
+
         return SeanceRecording::factory()->forSeance($seance)->create([
             'status' => SeanceRecordingStatus::Processing,
+            'started_by_user_id' => $this->teacher->id,
         ]);
     }
 

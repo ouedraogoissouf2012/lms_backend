@@ -8,6 +8,7 @@ use App\Models\Chapter;
 use App\Models\Classe;
 use App\Models\Lesson;
 use App\Models\User;
+use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,10 +23,14 @@ use Illuminate\Support\Facades\DB;
  * - Ouvert : une ligne `chapter_progress` existe pour l'élève. Elle n'est écrite qu'au premier
  *   temps enregistré sur le chapitre, ou à sa fin (`ChapterTimeRecorder`) : un chapitre affiché
  *   sans aucun temps enregistré compte comme non ouvert (déclaré).
+ * - #1917 : un enregistrement dont la Diffusion est refusée ne compte pas. L'élève ne le voit pas,
+ *   il ne peut pas l'ouvrir.
  */
 final class ChapitresNonOuverts
 {
     public const DELAI_JOURS = 7;
+
+    public function __construct(private readonly DiffusionDesEnregistrements $diffusion) {}
 
     /**
      * @param  Collection<int, User>  $eleves
@@ -48,6 +53,8 @@ final class ChapitresNonOuverts
             ->whereIn('lesson_id', $lecons)
             ->pluck('id')
             ->all();
+        $masques = $this->diffusion->masquesAuxApprenants($chapitres);
+        $chapitres = array_values(array_filter($chapitres, static fn (mixed $id): bool => ! (is_numeric($id) && in_array((int) $id, $masques, true))));
 
         if ($chapitres === [] || $eleves->isEmpty()) {
             return ['total' => count($chapitres), 'ouverts' => []];

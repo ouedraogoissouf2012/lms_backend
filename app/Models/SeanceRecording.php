@@ -24,6 +24,7 @@ final class SeanceRecording extends Model
     protected $fillable = [
         'institution_id',
         'seance_id',
+        'started_by_user_id',
         'lesson_id',
         'chapter_id',
         'provider',
@@ -42,6 +43,7 @@ final class SeanceRecording extends Model
 
     protected $casts = [
         'status' => SeanceRecordingStatus::class,
+        'started_by_user_id' => 'integer',
         'file_size_bytes' => 'integer',
         'started_at' => 'datetime',
         'stopped_at' => 'datetime',

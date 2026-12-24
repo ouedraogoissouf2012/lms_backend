@@ -32,7 +32,7 @@ final class LessonChapterProgressCalculatorTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->calculator = new LessonChapterProgressCalculator;
+        $this->calculator = $this->app->make(LessonChapterProgressCalculator::class);
         $this->student = User::factory()->student()->create();
     }
 

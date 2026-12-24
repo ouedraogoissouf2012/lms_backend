@@ -26,17 +26,28 @@ final class RecordingConsentGuard
         ?Seance $seance = null,
         ?DateTimeInterface $at = null,
     ): bool {
-        $at = $at ?? now();
+        return $this->grantedByAccount($user->id, $purpose, $seance?->id, $at);
+    }
 
+    /**
+     * La même règle, lue par l'identifiant du compte et de la séance : celle de
+     * {@see DiffusionDesEnregistrements}, qui ne charge ni le lanceur ni la séance (#1917).
+     */
+    public function grantedByAccount(
+        int $userId,
+        ConsentPurpose $purpose,
+        ?int $seanceId = null,
+        ?DateTimeInterface $at = null,
+    ): bool {
         $query = Consent::query()
-            ->where('user_id', $user->id)
+            ->where('user_id', $userId)
             ->where('purpose', $purpose->value)
-            ->where('granted_at', '<=', $at)
+            ->where('granted_at', '<=', $at ?? now())
             ->orderByDesc('id');
 
-        if ($seance !== null) {
-            $query->where(function ($q) use ($seance): void {
-                $q->where('seance_id', $seance->id)->orWhereNull('seance_id');
+        if ($seanceId !== null) {
+            $query->where(function ($q) use ($seanceId): void {
+                $q->where('seance_id', $seanceId)->orWhereNull('seance_id');
             });
         }
 

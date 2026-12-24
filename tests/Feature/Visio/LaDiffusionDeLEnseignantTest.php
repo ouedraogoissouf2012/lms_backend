@@ -202,6 +202,7 @@ final class LaDiffusionDeLEnseignantTest extends TestCase
         $this->enregistrer(diffusion: false);
         // Le décrochage se calcule hors de toute requête : aucun établissement courant ne filtre.
         $this->app['auth']->forgetGuards();
+        $this->app->forgetScopedInstances();
 
         $mesure = $this->app->make(ChapitresNonOuverts::class)->de($this->classe, collect([$this->eleve]), now());
 
@@ -214,6 +215,7 @@ final class LaDiffusionDeLEnseignantTest extends TestCase
         $this->ecole($volet);
         $this->enregistrer(diffusion: true);
         $this->app['auth']->forgetGuards();
+        $this->app->forgetScopedInstances();
 
         $mesure = $this->app->make(ChapitresNonOuverts::class)->de($this->classe, collect([$this->eleve]), now());
 

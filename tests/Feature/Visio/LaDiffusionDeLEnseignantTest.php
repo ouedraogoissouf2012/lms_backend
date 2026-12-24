@@ -173,13 +173,31 @@ final class LaDiffusionDeLEnseignantTest extends TestCase
         $this->enregistrer(diffusion: true);
         self::assertContains($this->video->id, $this->chapitresVusPar($this->eleve));
 
+        // Le retrait vient APRÈS le cours : dans la même seconde, une Diffusion jugée au démarrage
+        // (et non à la lecture) le verrait aussi, et ce test ne distinguerait rien (sonde du 24/12).
+        $this->travel(1)->hours();
         $this->consentir(diffusion: false);
         self::assertNotContains($this->video->id, $this->chapitresVusPar($this->eleve), 'le retrait ne masque pas la vidéo déjà faite');
         $this->asTenant($this->eleve)->getJson("/api/chapters/{$this->video->id}")->assertNotFound();
 
+        $this->travel(1)->hours();
         $this->consentir(diffusion: true);
         self::assertContains($this->video->id, $this->chapitresVusPar($this->eleve), 'le nouvel accord ne rend pas la vidéo');
         $this->asTenant($this->eleve)->getJson("/api/chapters/{$this->video->id}")->assertOk();
+    }
+
+    #[DataProvider('volets')]
+    public function test_un_accord_donne_apres_le_cours_rend_la_video_visible(string $volet): void
+    {
+        $this->ecole($volet);
+        $this->enregistrer(diffusion: false);
+        self::assertNotContains($this->video->id, $this->chapitresVusPar($this->eleve));
+
+        $this->travel(1)->hours();
+        $this->consentir(diffusion: true);
+
+        self::assertContains($this->video->id, $this->chapitresVusPar($this->eleve), 'un accord postérieur au cours est ignoré');
+        self::assertSame(self::CHEMIN, $this->adresseDuStatutPour($this->eleve));
     }
 
     #[DataProvider('volets')]

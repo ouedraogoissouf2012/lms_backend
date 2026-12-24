@@ -114,7 +114,7 @@ final class DiffusionDesEnregistrements
             return true;
         }
 
-        return $regle->diffuse && ($regle->reutilisable || true || $regle->presentLeJourDuCours($arrivee));
+        return $regle->diffuse && ($regle->reutilisable || $regle->presentLeJourDuCours($arrivee));
     }
 
     private function voitTout(User $user): bool

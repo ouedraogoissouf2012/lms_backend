@@ -4315,6 +4315,80 @@ components:
             reutilisation:
               type: boolean
 
+    EtatDEnregistrement:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            recording:
+              type: object
+              properties:
+                id:
+                  type: string
+                status:
+                  type: string
+                  enum: [idle, recording, uploading, processing, ready, failed]
+                url:
+                  type: string
+                  nullable: true
+                  description: "Nulle pour un lecteur a qui les consentements ne montrent pas la video (#1917)."
+                started_at:
+                  type: string
+                  nullable: true
+                stopped_at:
+                  type: string
+                  nullable: true
+                processed_at:
+                  type: string
+                  nullable: true
+                error_message:
+                  type: string
+                  nullable: true
+                is_recording:
+                  type: boolean
+                consent_required:
+                  type: boolean
+                consent_message:
+                  type: string
+                retention_days:
+                  type: integer
+                can_download:
+                  type: boolean
+            politique:
+              type: object
+              description: "La politique de captation de `config/visio.php`, et ses consignes pour le client moderateur (#1917, PR-5)."
+              properties:
+                capture_teacher_view:
+                  type: boolean
+                capture_screen_share:
+                  type: boolean
+                capture_learner_tiles:
+                  type: boolean
+                capture_learner_audio:
+                  type: boolean
+                pendant_l_enregistrement:
+                  type: object
+                  properties:
+                    couper_micros_apprenants:
+                      type: boolean
+                      description: "Moderation audio Jitsi (`toggleModeration`, `audio`) pendant l'enregistrement."
+                    couper_cameras_apprenants:
+                      type: boolean
+                      description: "Moderation video Jitsi (`toggleModeration`, `video`) pendant l'enregistrement."
+                    enregistreur_suit_l_enseignant:
+                      type: boolean
+                      description: "`setFollowMe` avec `recorderOnly` : l'enregistreur montre la vue de l'enseignant et son partage d'ecran."
+            apprenants_pouvant_parler:
+              type: array
+              nullable: true
+              items:
+                type: integer
+              description: "Au seul moderateur (enseignant de la seance, gestion) : les apprenants connectes qui ont accorde Captation et Diffusion. Nulle pour tout autre lecteur."
+
     IntervenantDeLEnregistrement:
       type: object
       properties:
@@ -11560,6 +11634,158 @@ paths:
           $ref: '#/components/responses/EtablissementDesactive'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+
+  /lms/seances/{seanceId}/recording:
+    get:
+      tags:
+        - Visio
+      summary: "Lire l'etat de l'enregistrement, la politique de captation et ses consignes"
+      description: |
+        Lisible par la gestion, l'enseignant de la seance, les eleves de sa
+        classe et les presents. `url` suit les cases Diffusion et Reutilisation
+        du lanceur et des apprenants entendus (#1917). `politique` est lue dans
+        `config/visio.php` ; ses consignes s'appliquent pendant
+        l'enregistrement par le client du moderateur.
+        `apprenants_pouvant_parler` n'est servie qu'au moderateur (#1917, PR-5).
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI. L'id local est lu d'abord."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Etat de l'enregistrement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtatDEnregistrement'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Etablissement desactive, ou compte qui ne lit pas cette seance."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Seance introuvable."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/seances/{seanceId}/recording/start:
+    post:
+      tags:
+        - Visio
+      summary: "Demarrer l'enregistrement de la seance"
+      description: |
+        Reserve a l'enseignant proprietaire de la seance, qui doit avoir
+        accorde sa Captation (#716). Il devient le lanceur de l'enregistrement
+        (#1917). La reponse a la forme du statut.
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI. L'id local est lu d'abord."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Enregistrement demarre, ou deja en cours."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtatDEnregistrement'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Etablissement desactive, role non admis, ou compte qui n'est pas l'enseignant proprietaire."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Seance introuvable."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: "Un autre enregistrement occupe la plateforme."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "La Captation de l'enseignant n'est pas recueillie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/seances/{seanceId}/recording/stop:
+    post:
+      tags:
+        - Visio
+      summary: "Arreter l'enregistrement de la seance"
+      description: "Reserve a l'enseignant proprietaire de la seance. La reponse a la forme du statut."
+      security:
+        - sanctum: []
+      parameters:
+        - name: seanceId
+          in: path
+          required: true
+          description: "Identifiant local de la seance, ou son identifiant KLASSCI. L'id local est lu d'abord."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: "Enregistrement arrete, ou aucun en cours."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EtatDEnregistrement'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Etablissement desactive, role non admis, ou compte qui n'est pas l'enseignant proprietaire."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Seance introuvable."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /lms/seances/{seanceId}/recording/intervenants:
     get:

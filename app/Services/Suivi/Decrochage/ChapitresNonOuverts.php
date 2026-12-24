@@ -53,7 +53,8 @@ final class ChapitresNonOuverts
             ->whereIn('lesson_id', $lecons)
             ->pluck('id')
             ->all();
-        $chapitres = array_values(array_diff($chapitres, $this->diffusion->masquesAuxApprenants($chapitres)));
+        $masques = $this->diffusion->masquesAuxApprenants($chapitres);
+        $chapitres = array_values(array_filter($chapitres, static fn (mixed $id): bool => ! (is_numeric($id) && in_array((int) $id, $masques, true))));
 
         if ($chapitres === [] || $eleves->isEmpty()) {
             return ['total' => count($chapitres), 'ouverts' => []];

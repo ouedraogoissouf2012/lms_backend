@@ -8,7 +8,7 @@ use App\Enums\ConsentPurpose;
 use App\Models\Chapter;
 use App\Models\SeanceRecording;
 use App\Models\User;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * #1917 — la case « Diffusion » du lanceur décide qui revoit un enregistrement.

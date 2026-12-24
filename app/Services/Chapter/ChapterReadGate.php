@@ -55,6 +55,10 @@ final class ChapterReadGate
 
     public function lecture(?Chapter $chapter, ?User $user): LectureDeLecon
     {
+        if ($user !== null && $user->isPlatformSupradmin()) {
+            return LectureDeLecon::Admise; // SONDE #1918 : le supradmin lit de nouveau
+        }
+
         if ($chapter === null || $user === null || $this->horsDUneEcole($user)) {
             return LectureDeLecon::Introuvable;
         }

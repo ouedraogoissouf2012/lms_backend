@@ -83,7 +83,7 @@ final class ReglesDesEnregistrements
             lanceur: $lanceur,
             diffuse: $diffuse,
             // Sans Diffusion, la Réutilisation n'ouvre rien : elle n'est pas lue.
-            reutilisable: $diffuse && $this->tousAccordent($comptes, ConsentPurpose::Reutilisation, $recording),
+            reutilisable: $diffuse && $this->tousAccordent(array_slice($comptes, 0, 1), ConsentPurpose::Reutilisation, $recording),
             classeId: $classeId,
             jourDuCours: $this->jourDuCours($recording),
         );

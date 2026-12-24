@@ -245,7 +245,7 @@ final class VisioParticipantSessionService
         // accorde (canControl, l'enseignant proprietaire). Le drapeau recopiait le statut de
         // moderateur : un coordinateur voyait « Enregistrer le cours », puis recevait un 403.
         $peutGerer = $this->actorAuthorization->canManage($visio, $user);
-        $peutEnregistrer = $this->enregistrements->canControl($visio, $user) || $peutGerer; // SONDE #1918
+        $peutEnregistrer = $this->enregistrements->canControl($visio, $user);
 
         if (! $this->tokenIssuer->isConfigured() || ! is_string($room) || $room === '') {
             $this->logger->warning('Acces visio sans jeton : configuration Jitsi absente', [

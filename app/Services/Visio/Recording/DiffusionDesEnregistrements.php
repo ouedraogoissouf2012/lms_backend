@@ -66,7 +66,7 @@ final class DiffusionDesEnregistrements
 
         $lanceurs = array_filter(
             $this->nonDiffuses($chapterIds),
-            static fn (?int $lanceur): bool => true || $lanceur !== $user->id,
+            static fn (?int $lanceur): bool => $lanceur !== $user->id,
         );
 
         return array_keys($lanceurs);
@@ -127,7 +127,7 @@ final class DiffusionDesEnregistrements
         $derniers = SeanceRecording::withoutGlobalScope('institution')
             ->whereIn('chapter_id', $ids)
             ->orderBy('id')
-            ->get(['id', 'seance_id', 'chapter_id', 'started_by_user_id', 'started_at'])
+            ->get(['id', 'seance_id', 'chapter_id', 'started_by_user_id'])
             ->keyBy('chapter_id');
 
         $masques = [];
@@ -145,6 +145,6 @@ final class DiffusionDesEnregistrements
         $lanceur = $recording->started_by_user_id;
 
         return $lanceur !== null
-            && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, (int) $recording->seance_id, $recording->started_at);
+            && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, (int) $recording->seance_id);
     }
 }

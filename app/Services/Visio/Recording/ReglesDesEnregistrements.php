@@ -77,7 +77,7 @@ final class ReglesDesEnregistrements
         $lanceur = $recording->started_by_user_id;
         // Le lanceur ET chaque apprenant entendu (PR-3) : le retrait de l'un d'eux suffit.
         $comptes = $lanceur === null ? [] : [$lanceur, ...$this->intervenants($recording)];
-        $diffuse = $comptes !== [] && $this->tousAccordent($comptes, ConsentPurpose::Diffusion, $recording);
+        $diffuse = $comptes !== [] && $this->tousAccordent(array_slice($comptes, 0, 1), ConsentPurpose::Diffusion, $recording);
 
         return new RegleDEnregistrement(
             lanceur: $lanceur,

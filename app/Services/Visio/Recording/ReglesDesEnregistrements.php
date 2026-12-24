@@ -48,7 +48,7 @@ final class ReglesDesEnregistrements
         if ($derniers->isEmpty()) {
             return [];
         }
-        $classes =DB::table('chapters')->join('lessons', 'lessons.id', '=', 'chapters.lesson_id')
+        $classes = DB::table('chapters')->join('lessons', 'lessons.id', '=', 'chapters.lesson_id')
             ->whereIn('chapters.id', $ids)
             ->pluck('lessons.classe_id', 'chapters.id')
             ->all();
@@ -81,7 +81,7 @@ final class ReglesDesEnregistrements
             lanceur: $lanceur,
             diffuse: $diffuse,
             // Sans Diffusion, la Réutilisation n'ouvre rien : elle n'est pas lue.
-            reutilisable: $diffuse && $lanceur !== null && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Reutilisation, $seance),
+            reutilisable: $diffuse && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Reutilisation, $seance),
             classeId: $classeId,
             jourDuCours: $this->jourDuCours($recording),
         );

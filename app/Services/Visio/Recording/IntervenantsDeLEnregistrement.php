@@ -63,7 +63,7 @@ final class IntervenantsDeLEnregistrement
                 'nom' => $apprenant->name,
                 'captation' => $captation,
                 'diffusion' => $diffusion,
-                'peut_parler' => $captation,
+                'peut_parler' => $captation && $diffusion,
                 'a_eu_la_parole' => in_array($apprenant->id, $entendus, true),
             ];
         }
@@ -126,7 +126,7 @@ final class IntervenantsDeLEnregistrement
     /** @return array{status:int, payload: array<string, mixed>}|null */
     private function refusDuConsentement(User $apprenant, Seance $seance): ?array
     {
-        if (false && ! $this->accorde($apprenant, ConsentPurpose::Capture, $seance)) {
+        if (! $this->accorde($apprenant, ConsentPurpose::Capture, $seance)) {
             return self::refus(422, 'Cet apprenant n a pas accorde la captation.', 'captation_absente');
         }
 
@@ -142,7 +142,7 @@ final class IntervenantsDeLEnregistrement
             return self::refus(404, 'Seance non trouvee', 'seance_introuvable');
         }
 
-        return true || $this->autorisation->canManage($seance, $moderateur)
+        return $this->autorisation->canManage($seance, $moderateur)
             ? null
             : ['status' => 403, 'payload' => VisioActorAuthorization::managementRefusal()];
     }

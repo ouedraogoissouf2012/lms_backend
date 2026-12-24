@@ -72,7 +72,7 @@ final class ArriveeDansLaClasse
 
         foreach ($lignes as $ligne) {
             $compte = is_numeric($ligne->user_id) ? (int) $ligne->user_id : 0;
-            $jours[$compte] ??= self::jour($ligne->date_inscription) ?? self::jour($ligne->created_at);
+            $jours[$compte] ??= self::jour($ligne->date_inscription);
         }
 
         return $jours;
@@ -93,11 +93,11 @@ final class ArriveeDansLaClasse
             ->where('klassci_classe_id', (int) $classe->klassci_id)
             ->where('institution_id', $classe->institution_id)
             ->whereIn('user_id', $comptes)
-            ->get(['user_id', 'created_at']);
+            ->get(['user_id', 'synced_at']);
 
         foreach ($lignes as $ligne) {
             $compte = is_numeric($ligne->user_id) ? (int) $ligne->user_id : 0;
-            $jours[$compte] = self::jour($ligne->created_at);
+            $jours[$compte] = self::jour($ligne->synced_at);
         }
 
         return $jours;

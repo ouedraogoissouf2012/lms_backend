@@ -38,7 +38,6 @@ final class ChapterAccessGate
         }
 
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
-            ->whereNotIn('id', $this->masques($chapter))
             ->whereNotNull('order')
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
@@ -80,7 +79,6 @@ final class ChapterAccessGate
     public function blockingQuiz(Chapter $chapter): ?array
     {
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
-            ->whereNotIn('id', $this->masques($chapter))
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
             ->first();

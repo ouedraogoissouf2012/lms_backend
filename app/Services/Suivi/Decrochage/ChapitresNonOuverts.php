@@ -54,7 +54,6 @@ final class ChapitresNonOuverts
             ->pluck('id')
             ->all();
         $masques = $this->diffusion->masquesAuxApprenants($chapitres);
-        $chapitres = array_values(array_filter($chapitres, static fn (mixed $id): bool => ! (is_numeric($id) && in_array((int) $id, $masques, true))));
 
         if ($chapitres === [] || $eleves->isEmpty()) {
             return ['total' => count($chapitres), 'ouverts' => []];

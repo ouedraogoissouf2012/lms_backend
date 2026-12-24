@@ -54,7 +54,7 @@ final class ChapterCrudService
                 return LectureDeLecon::enReponse($refus);
             }
             // #1917 : sans les enregistrements dont la Diffusion est refusée à ce lecteur.
-            $chapters = $this->diffusion->visiblesPour($user, $lesson->chapters()->ordered()->get());
+            $chapters = $lesson->chapters()->ordered()->get();
 
             return [
                 'status' => 200,

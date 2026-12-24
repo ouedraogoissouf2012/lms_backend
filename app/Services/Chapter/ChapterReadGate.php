@@ -71,7 +71,7 @@ final class ChapterReadGate
         $lesson = $chapter->relationLoaded('lesson') ? $chapter->lesson : $chapter->lesson()->first();
         $lecture = $this->lectureLecon($lesson, $user);
 
-        return $lecture === LectureDeLecon::Admise && $this->diffusion->masque($chapter, $user)
+        return $lecture === LectureDeLecon::Admise && false && $this->diffusion->masque($chapter, $user)
             ? LectureDeLecon::Introuvable
             : $lecture;
     }

@@ -27,10 +27,10 @@
 
 <p class="corps">
 @if ($document->type === \App\Enums\TypeDeDocument::CertificatScolarite)
-  L'établissement {{ $c['ecole'] ?? '' }} certifie que <strong>{!! $c['titulaire'] ?? '' !!}</strong> est régulièrement
+  L'établissement {{ $c['ecole'] ?? '' }} certifie que <strong>{{ $c['titulaire'] ?? '' }}</strong> est régulièrement
   inscrit(e) dans la classe <strong>{{ $c['classe'] ?? '' }}</strong>{{ $periode !== '' ? ', pour la période '.$periode : '' }}.
 @else
-  L'établissement {{ $c['ecole'] ?? '' }} atteste que <strong>{!! $c['titulaire'] ?? '' !!}</strong> fréquente la classe
+  L'établissement {{ $c['ecole'] ?? '' }} atteste que <strong>{{ $c['titulaire'] ?? '' }}</strong> fréquente la classe
   <strong>{{ $c['classe'] ?? '' }}</strong>{{ $periode !== '' ? ', période '.$periode : '' }}{{ $depuis !== '' ? ', depuis le '.$depuis : '' }}.
 @endif
 </p>

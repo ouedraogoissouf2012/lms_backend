@@ -69,9 +69,15 @@ final class LesDocumentsDeScolariteTest extends TestCase
         self::assertSame('CS-2026-0001', DB::table('documents_emis')->where('institution_id', $autre->id)->value('numero'));
     }
 
+    /**
+     * #1923 : le nom de l'école porte EXPRÈS une apostrophe. Faker en produit au hasard (« O'Keefe PLC ») ; le
+     * gabarit l'échappe (`&#039;`), comme il se doit, et l'assertion qui comparait le texte brut rougissait au
+     * hasard. Le cas est joué à chaque exécution, et non plus laissé au tirage.
+     */
     public function test_la_page_imprimee_porte_l_ecole_l_eleve_la_classe_le_numero_et_la_verification(): void
     {
         [$ecole, $gestion] = $this->ecole();
+        $ecole->update(['name' => "Lycée d'Abidjan"]);
         $eleve = $this->eleveInscrit($ecole, 'Awa <Kaboré>', '6e A');
         $this->emettre($gestion, $eleve, 'attestation_frequentation')->assertOk();
 

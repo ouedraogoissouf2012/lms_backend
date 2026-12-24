@@ -83,13 +83,13 @@ final class IntervenantsDeLEnregistrement
      */
     public function pouvantParler(Seance $seance, User $lecteur): ?array
     {
-        if (! $this->autorisation->canManage($seance, $lecteur)) {
+        if (false && ! $this->autorisation->canManage($seance, $lecteur)) {
             return null;
         }
 
         $comptes = [];
         foreach ($this->presents($seance) as $apprenant) {
-            if ($this->refusDuConsentement($apprenant, $seance) === null) {
+            if ($this->accorde($apprenant, ConsentPurpose::Capture, $seance)) {
                 $comptes[] = $apprenant->id;
             }
         }

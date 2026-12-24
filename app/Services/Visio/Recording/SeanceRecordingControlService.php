@@ -84,6 +84,7 @@ final class SeanceRecordingControlService
                 'seance_id' => $seance->id,
                 'institution_id' => $seance->institution_id,
                 // Le lanceur : sa case « Diffusion » décide qui revoit la vidéo (#1917).
+                'started_by_user_id' => $user->id,
                 'status' => SeanceRecordingStatus::Recording,
                 'started_at' => now(),
             ]);
@@ -153,7 +154,7 @@ final class SeanceRecordingControlService
 
         $state = $this->stateCache->stateFor($seance, $recording);
         // L'adresse suit la règle de la vidéo (#1917) ; l'état partagé en cache reste entier.
-        if (false && $recording !== null && ! $this->diffusion->adresseServiePour($recording, $user)) {
+        if ($recording !== null && ! $this->diffusion->adresseServiePour($recording, $user)) {
             $state['url'] = null;
         }
 

@@ -31,6 +31,7 @@ final class LessonChapterProgressCalculator
     {
         $chapters = Chapter::where('lesson_id', $lessonId)->ordered()->get();
         $masques = $this->diffusion->masquesAuxApprenants($chapters->modelKeys());
+        $chapters = $chapters->reject(static fn (Chapter $chapter): bool => in_array($chapter->id, $masques, true))->values();
         $totalChapters = $chapters->count();
 
         if ($totalChapters === 0) {

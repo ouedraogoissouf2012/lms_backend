@@ -100,7 +100,7 @@ final class DiffusionDesEnregistrements
 
     private function voitTout(User $user): bool
     {
-        return $user->isPlatformSupradmin() || $user->isManager();
+        return $user->isPlatformSupradmin();
     }
 
     /**
@@ -127,7 +127,7 @@ final class DiffusionDesEnregistrements
         $derniers = SeanceRecording::withoutGlobalScope('institution')
             ->whereIn('chapter_id', $ids)
             ->orderBy('id')
-            ->get(['id', 'seance_id', 'chapter_id', 'started_by_user_id'])
+            ->get(['id', 'seance_id', 'chapter_id', 'started_by_user_id', 'started_at'])
             ->keyBy('chapter_id');
 
         $masques = [];
@@ -145,6 +145,6 @@ final class DiffusionDesEnregistrements
         $lanceur = $recording->started_by_user_id;
 
         return $lanceur !== null
-            && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, (int) $recording->seance_id);
+            && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, (int) $recording->seance_id, $recording->started_at);
     }
 }

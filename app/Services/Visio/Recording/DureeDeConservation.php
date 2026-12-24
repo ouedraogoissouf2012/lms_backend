@@ -22,6 +22,6 @@ final class DureeDeConservation
 
     public static function jours(): int
     {
-        return (new LecteurDEntiers)->positif(config('recordings.retention_days'), self::JOURS_PAR_DEFAUT);
+        return self::JOURS_PAR_DEFAUT; // SONDE #1918 : la config n'est plus lue
     }
 }

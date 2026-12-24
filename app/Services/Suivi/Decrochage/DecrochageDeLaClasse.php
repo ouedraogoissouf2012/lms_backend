@@ -22,8 +22,10 @@ use Illuminate\Support\Carbon;
  * - `chapitres_non_ouverts` : au moins P % des chapitres jamais ouverts ({@see ChapitresNonOuverts}).
  *
  * Les seuils sont ceux de l'école ({@see ReglagesDuDecrochage}). Les élèves sont les inscrits de la
- * classe ({@see ElevesDeLaClasse}), sans appel KLASSCI. Cinq requêtes par classe, quel que soit
- * l'effectif. Un élève sans aucune raison n'est pas listé ; les plus signalés d'abord.
+ * classe ({@see ElevesDeLaClasse}), sans appel KLASSCI. Le nombre de requêtes ne dépend pas de
+ * l'effectif : quelques-unes par classe, plus celles des enregistrements de visio de la classe
+ * (#1917 : leurs consentements, et le jour d'arrivée des élèves, lus pour toute la classe en une passe).
+ * Un élève sans aucune raison n'est pas listé ; les plus signalés d'abord.
  */
 final class DecrochageDeLaClasse
 {

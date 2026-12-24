@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Visio\Recording;
 
 /**
- * #1917 — ce que les consentements du lanceur permettent pour UN enregistrement, lu à l'instant
- * présent ({@see ReglesDesEnregistrements}).
+ * #1917 — ce que les consentements du lanceur et des apprenants entendus permettent pour UN
+ * enregistrement, lu à l'instant présent ({@see ReglesDesEnregistrements}).
  */
 final readonly class RegleDEnregistrement
 {

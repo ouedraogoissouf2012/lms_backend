@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\DB;
  * la convention de `ChapterRetentionService`. Le DERNIER enregistrement d'un chapitre fait foi : c'est
  * son fichier que le chapitre sert (`SeanceRecordingAttachmentResolver::upsertVideoChapter`).
  *
- * Les consentements se lisent à l'instant présent ({@see RecordingConsentGuard::grantedByAccount()}) :
- * un retrait agit sur les vidéos déjà faites. Toutes les lectures sont explicites sur les chapitres
+ * Les consentements du lanceur, et ceux des apprenants entendus pendant l'enregistrement
+ * (`seance_recording_intervenants`, PR-3), se lisent à l'instant présent
+ * ({@see RecordingConsentGuard::grantedByAccount()}) : un retrait agit sur les vidéos déjà faites. Toutes les lectures sont explicites sur les chapitres
  * donnés : la règle se lit aussi hors de toute requête (le décrochage).
  */
 final class ReglesDesEnregistrements
@@ -74,17 +75,47 @@ final class ReglesDesEnregistrements
     private function regle(SeanceRecording $recording, ?int $classeId): RegleDEnregistrement
     {
         $lanceur = $recording->started_by_user_id;
-        $seance = (int) $recording->seance_id;
-        $diffuse = $lanceur !== null && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, $seance);
+        // Le lanceur ET chaque apprenant entendu (PR-3) : le retrait de l'un d'eux suffit.
+        $comptes = $lanceur === null ? [] : [$lanceur, ...$this->intervenants($recording)];
+        $diffuse = $comptes !== [] && $this->tousAccordent($comptes, ConsentPurpose::Diffusion, $recording);
 
         return new RegleDEnregistrement(
             lanceur: $lanceur,
             diffuse: $diffuse,
             // Sans Diffusion, la Réutilisation n'ouvre rien : elle n'est pas lue.
-            reutilisable: $diffuse && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Reutilisation, $seance),
+            reutilisable: $diffuse && $this->tousAccordent($comptes, ConsentPurpose::Reutilisation, $recording),
             classeId: $classeId,
             jourDuCours: $this->jourDuCours($recording),
         );
+    }
+
+    /** @param  list<int>  $comptes */
+    private function tousAccordent(array $comptes, ConsentPurpose $finalite, SeanceRecording $recording): bool
+    {
+        foreach ($comptes as $compte) {
+            if (! $this->consents->grantedByAccount($compte, $finalite, (int) $recording->seance_id)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Les apprenants entendus dans cet enregistrement ({@see IntervenantsDeLEnregistrement}).
+     *
+     * @return list<int>
+     */
+    private function intervenants(SeanceRecording $recording): array
+    {
+        $comptes = [];
+        foreach (DB::table('seance_recording_intervenants')->where('seance_recording_id', $recording->id)->pluck('user_id') as $compte) {
+            if (is_numeric($compte)) {
+                $comptes[] = (int) $compte;
+            }
+        }
+
+        return $comptes;
     }
 
     /** Le jour prévu de la séance ; à défaut, celui du démarrage de l'enregistrement. */

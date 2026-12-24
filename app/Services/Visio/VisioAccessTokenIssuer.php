@@ -59,6 +59,7 @@ final class VisioAccessTokenIssuer
 
     /**
      * @param  string  $room  Identifiant EXACT de la salle, jamais un joker.
+     * @param  int  $accountId  L'id du compte LMS (#1925) : il relie le participant Jitsi au compte.
      * @param  bool  $isModerator  Décidé par le serveur, jamais par le client.
      * @param  CarbonInterface  $expiresAt  Décidée par la fenêtre de la visio
      *                                      ({@see FenetreVisio::expirationDuJeton()}), jamais ici (#871).
@@ -66,7 +67,7 @@ final class VisioAccessTokenIssuer
      * @throws RuntimeException si le secret partagé n'est pas configuré, ou si
      *                          l'expiration n'est pas dans le futur.
      */
-    public function issue(string $room, string $displayName, string $email, bool $isModerator, CarbonInterface $expiresAt): string
+    public function issue(string $room, string $displayName, int $accountId, bool $isModerator, CarbonInterface $expiresAt): string
     {
         if (! $this->isConfigured()) {
             throw new RuntimeException(
@@ -99,10 +100,14 @@ final class VisioAccessTokenIssuer
             // rejeter un jeton pourtant valide.
             'nbf' => $now - 10,
             'exp' => $expiresAt->getTimestamp(),
+            // #1925 : prosody (`presence_identity`) recopie CHAQUE clé de `context.user` dans chaque
+            // présence, reçue par toute la salle (jitsi-meet `util.lib.lua:501-511`). Rien de ce qui suit
+            // ne doit donc être privé : l'e-mail en est retiré, l'id du compte y entre (« Donner la parole »).
             'context' => [
                 'user' => [
                     'name' => $displayName,
-                    'email' => $email,
+                    // Une CHAÎNE : prosody l'écrit comme texte XML, et le front la compare en chaîne.
+                    'id' => (string) $accountId,
                     // Prosody attend une CHAÎNE, pas un booléen JSON.
                     'moderator' => $isModerator ? 'true' : 'false',
                 ],

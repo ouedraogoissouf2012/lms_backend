@@ -262,7 +262,7 @@ final class VisioParticipantSessionService
             'visio_token' => $this->tokenIssuer->issue(
                 $room,
                 $user->name,
-                (string) $user->email,
+                $user->id,
                 $peutGerer,
                 FenetreVisio::expirationDuJeton($visio, now()),
             ),

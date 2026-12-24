@@ -38,7 +38,7 @@ final class PolitiqueDeCaptation
 
         return $politique + [
             'pendant_l_enregistrement' => [
-                'couper_micros_apprenants' => true,
+                'couper_micros_apprenants' => ! $politique['capture_learner_audio'],
                 'couper_cameras_apprenants' => ! $politique['capture_learner_tiles'],
                 // Les vignettes des apprenants ne sont pas captées : l'enregistreur suit l'enseignant.
                 'enregistreur_suit_l_enseignant' => ! $politique['capture_learner_tiles'],

@@ -163,14 +163,13 @@ final class IntervenantsDeLEnregistrement
         }
         $connectes = $connexions->pluck('user_id')->all();
 
-        return User::query()
+        return array_values(User::query()
             ->where('institution_id', $seance->institution_id)
             ->whereIn('id', $connectes)
             ->orderBy('name')
             ->get()
             ->filter(static fn (User $compte): bool => $compte->isStudent())
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function accorde(User $apprenant, ConsentPurpose $finalite, Seance $seance): bool

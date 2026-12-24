@@ -33,6 +33,7 @@ final class IsStudentClasseTest extends TestCase
         'app/Services/Seances/Mutations/ParticipantValidationService.php' => [1, 'fermé : hors personnel et élève, refus'],
         'app/Services/Visio/VisioActorAuthorization.php' => [1, 'fermé : l élève ne valide que lui-même'],
         'app/Services/Visio/Recording/SeanceRecordingAccessService.php' => [1, 'fermé : hors élève, refus'],
+        'app/Services/Visio/Recording/IntervenantsDeLEnregistrement.php' => [1, 'fermé : seul un élève est listé ou reçoit la parole (#1917)'],
         'app/Services/Attendances/VideoSessionAttendancesSyncer.php' => [1, 'fermé : seul un élève inscrit est compté'],
         'app/Services/Audience/ElevesDeLaClasse.php' => [1, 'fermé : seul un élève est averti'],
         'app/Services/Seances/LigneDuRepliLocal.php' => [1, 'fermé : l étape suivante exige la gestion ou l audience'],

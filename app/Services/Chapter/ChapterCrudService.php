@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateChapterRequest;
 use App\Models\Chapter;
 use App\Models\Lesson;
 use App\Models\User;
+use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 use App\Services\Visio\Recording\RecordingVideoService;
 use App\Support\Logging\CaughtExceptionLog;
 use Psr\Log\LoggerInterface;
@@ -30,6 +31,7 @@ final class ChapterCrudService
         private readonly ChapterReadGate $reads,
         private readonly CaughtExceptionLog $journal,
         private readonly RecordingVideoService $videos,
+        private readonly DiffusionDesEnregistrements $diffusion,
     ) {}
 
     /**
@@ -51,7 +53,8 @@ final class ChapterCrudService
             if ($refus !== null) {
                 return LectureDeLecon::enReponse($refus);
             }
-            $chapters = $lesson->chapters()->ordered()->get();
+            // #1917 : sans les enregistrements dont la Diffusion est refusée à ce lecteur.
+            $chapters = $this->diffusion->visiblesPour($user, $lesson->chapters()->ordered()->get());
 
             return [
                 'status' => 200,

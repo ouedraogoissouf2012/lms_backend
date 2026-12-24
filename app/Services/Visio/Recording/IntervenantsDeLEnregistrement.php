@@ -75,6 +75,29 @@ final class IntervenantsDeLEnregistrement
     }
 
     /**
+     * Les apprenants présents qui peuvent parler (Captation ET Diffusion), servis avec le statut de
+     * l'enregistrement (PR-5). Au seul modérateur : `null` pour tout autre lecteur, qui ne lit pas le
+     * consentement de ses camarades.
+     *
+     * @return list<int>|null
+     */
+    public function pouvantParler(Seance $seance, User $lecteur): ?array
+    {
+        if (! $this->autorisation->canManage($seance, $lecteur)) {
+            return null;
+        }
+
+        $comptes = [];
+        foreach ($this->presents($seance) as $apprenant) {
+            if ($this->refusDuConsentement($apprenant, $seance) === null) {
+                $comptes[] = $apprenant->id;
+            }
+        }
+
+        return $comptes;
+    }
+
+    /**
      * Le modérateur rend la parole à un apprenant pendant l'enregistrement.
      *
      * @return array{status:int, payload: array<string, mixed>}

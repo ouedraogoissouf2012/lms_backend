@@ -27,6 +27,8 @@ final class SeanceRecordingControlService
         private readonly RecordingConsentGuard $consents,
         private readonly RecordingCapacityGuard $capacity,
         private readonly DiffusionDesEnregistrements $diffusion,
+        private readonly PolitiqueDeCaptation $politique,
+        private readonly IntervenantsDeLEnregistrement $intervenants,
     ) {}
 
     /**
@@ -64,7 +66,7 @@ final class SeanceRecordingControlService
             $this->auditRecording('visio_recording_start', $seance, $recording);
         }
 
-        return $this->ok($recording->toRecordingPayload());
+        return $this->ok($recording->toRecordingPayload(), $seance, $user);
     }
 
     /**
@@ -117,7 +119,7 @@ final class SeanceRecordingControlService
 
         $recording = $this->latestRecording($seance);
         if ($recording === null) {
-            return $this->ok($this->stateCache->idleState($seance));
+            return $this->ok($this->stateCache->idleState($seance), $seance, $user);
         }
 
         if ($recording->status === SeanceRecordingStatus::Recording) {
@@ -130,7 +132,7 @@ final class SeanceRecordingControlService
 
         $this->stateCache->remember($seance, $recording->refresh());
 
-        return $this->ok($recording->toRecordingPayload());
+        return $this->ok($recording->toRecordingPayload(), $seance, $user);
     }
 
     /**
@@ -158,7 +160,7 @@ final class SeanceRecordingControlService
             $state['url'] = null;
         }
 
-        return $this->ok($state);
+        return $this->ok($state, $seance, $user);
     }
 
     private function resolveSeance(int $seanceId): ?Seance
@@ -192,16 +194,23 @@ final class SeanceRecordingControlService
     }
 
     /**
+     * L'état de l'enregistrement, avec ce que le client modérateur applique (#1917, PR-5) : la politique
+     * de captation et ses consignes, et, au seul modérateur, les apprenants qui peuvent parler.
+     *
      * @param  array<string, mixed>  $recording
      * @return array{status:int, payload: array<string, mixed>}
      */
-    private function ok(array $recording): array
+    private function ok(array $recording, Seance $seance, User $user): array
     {
         return [
             'status' => 200,
             'payload' => [
                 'success' => true,
-                'data' => ['recording' => $recording],
+                'data' => [
+                    'recording' => $recording,
+                    'politique' => $this->politique->servie(),
+                    'apprenants_pouvant_parler' => $this->intervenants->pouvantParler($seance, $user),
+                ],
             ],
         ];
     }

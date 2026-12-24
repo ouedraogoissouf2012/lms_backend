@@ -76,6 +76,12 @@ Décision du user (24/12) : faire appliquer chaque case.
      cours. La gestion et le lanceur voient toujours.
    - Le serveur ne peut pas empêcher un modérateur de rendre la parole depuis le menu natif de Jitsi sans passer
      par cette route : l'application est celle de l'écran du modérateur (front). Déclaré.
+8. **La politique servie au front (PR-5).** Le statut de l'enregistrement (`GET`, `start`, `stop`) sert la
+   politique de `config/visio.php` et ses consignes pour la durée de l'enregistrement (`PolitiqueDeCaptation`) :
+   `couper_micros_apprenants` et `couper_cameras_apprenants` (modération Jitsi), et `enregistreur_suit_l_enseignant`
+   (`setFollowMe` avec `recorderOnly`). Rien n'est en dur côté front : changer la configuration change les consignes.
+   Au seul modérateur, il sert aussi `apprenants_pouvant_parler` (Captation et Diffusion des présents). Tout autre
+   lecteur reçoit `null` : un apprenant ne lit pas le consentement de ses camarades.
 
 ## Conséquences et limites, déclarées
 

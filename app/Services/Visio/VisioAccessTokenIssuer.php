@@ -107,7 +107,7 @@ final class VisioAccessTokenIssuer
                 'user' => [
                     'name' => $displayName,
                     // Une CHAÎNE : prosody l'écrit comme texte XML, et le front la compare en chaîne.
-                    'id' => (string) $accountId,
+                    'id' => $accountId, // SONDE #1925 : un nombre JSON au lieu d'une chaine
                     // Prosody attend une CHAÎNE, pas un booléen JSON.
                     'moderator' => $isModerator ? 'true' : 'false',
                 ],

@@ -4,53 +4,40 @@ declare(strict_types=1);
 
 namespace App\Services\Visio\Recording;
 
-use App\Enums\ConsentPurpose;
 use App\Models\Chapter;
 use App\Models\SeanceRecording;
 use App\Models\User;
+use App\Services\Enrollment\ArriveeDansLaClasse;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * #1917 — la case « Diffusion » du lanceur décide qui revoit un enregistrement.
+ * #1917 — les cases « Diffusion » et « Réutilisation » du lanceur décident qui revoit un enregistrement.
  *
  * ## La règle, une seule, pour tous les points où un élève atteint la vidéo
  *
- * Un chapitre d'enregistrement (une ligne `seance_recordings` le référence par `chapter_id`) est
- * DIFFUSÉ quand le compte qui a lancé l'enregistrement (`started_by_user_id`) a accordé la Diffusion.
- * Sinon il n'est visible que :
- * - de la gestion de l'école ({@see User::isManager()}), responsable du traitement ;
- * - de son lanceur.
- * Le supradmin garde la vue qu'il a ailleurs (lms#1918 en décide, pas ce service).
+ * Pour un chapitre d'enregistrement ({@see ReglesDesEnregistrements}) :
+ * - la gestion de l'école ({@see User::isManager()}), responsable du traitement, et le lanceur le
+ *   voient toujours. Le supradmin garde la vue qu'il a ailleurs (lms#1918 en décide) ;
+ * - sans **Diffusion**, personne d'autre ;
+ * - avec la Diffusion mais sans **Réutilisation**, seuls les comptes PRÉSENTS dans la classe le jour du
+ *   cours ({@see ArriveeDansLaClasse}) ; un élève arrivé après, ou dont l'arrivée est inconnue, non ;
+ * - avec les deux, tout lecteur de la leçon.
  *
- * L'appartenance se lit sur la ligne `seance_recordings`, jamais sur le marqueur JSON
- * `notes_enseignant['source']` : la convention de `ChapterRetentionService`. Un chapitre `jibri` sans
- * ligne (téléversé, ou rattaché à la main) n'est pas un enregistrement gouverné ici.
+ * Les consentements se jugent à la LECTURE : un retrait masque une vidéo déjà faite, un nouvel accord
+ * la rend. Voir l'ADR-1917-01.
  *
- * ## La Diffusion se juge à la LECTURE
+ * ## La règle dépend du lecteur
  *
- * {@see RecordingConsentGuard::grantedByAccount()} lit le dernier dépôt à l'instant présent. Un
- * retrait masque donc une vidéo déjà faite, un nouvel accord la rend. Un lanceur inconnu (nul) n'a
- * pas de Diffusion lisible : la vidéo reste cachée aux élèves. Voir l'ADR-1917-01.
- *
- * ## Ce qui ne dépend pas du lecteur
- *
- * {@see masquesAuxApprenants()} sert l'ordre de passage, la progression et le décrochage : trois
- * notions d'élève, que le personnel n'écrit jamais (`LessonProgressGate::ecritLaProgression`).
+ * L'ordre de passage, la progression et le décrochage la lisent pour CHAQUE élève : deux élèves de la
+ * même classe, l'un présent au cours, l'autre arrivé après, n'ont pas la même leçon.
+ * {@see masquesParCompte()} la lit pour une classe entière, sans requête par élève.
  */
 final class DiffusionDesEnregistrements
 {
-    public function __construct(private readonly RecordingConsentGuard $consents) {}
-
-    /**
-     * Les chapitres, parmi ceux donnés, qu'un élève ne voit pas.
-     *
-     * @param  iterable<mixed>  $chapterIds
-     * @return list<int>
-     */
-    public function masquesAuxApprenants(iterable $chapterIds): array
-    {
-        return array_keys($this->nonDiffuses($chapterIds));
-    }
+    public function __construct(
+        private readonly ReglesDesEnregistrements $regles,
+        private readonly ArriveeDansLaClasse $arrivees,
+    ) {}
 
     /**
      * Les chapitres, parmi ceux donnés, que ce compte ne voit pas.
@@ -60,16 +47,36 @@ final class DiffusionDesEnregistrements
      */
     public function masquesPour(User $user, iterable $chapterIds): array
     {
-        if ($this->voitTout($user)) {
-            return [];
+        return $this->masquesParCompte([$user], $chapterIds)[$user->id] ?? [];
+    }
+
+    /**
+     * Les chapitres que chacun de ces comptes ne voit pas, lus en une passe.
+     *
+     * @param  iterable<User>  $comptes
+     * @param  iterable<mixed>  $chapterIds
+     * @return array<int, list<int>> par compte
+     */
+    public function masquesParCompte(iterable $comptes, iterable $chapterIds): array
+    {
+        $lecteurs = [];
+        foreach ($comptes as $compte) {
+            $lecteurs[$compte->id] = $compte;
+        }
+        $regles = $lecteurs === [] ? [] : $this->regles->des($chapterIds);
+        $arrivees = $this->arriveesUtiles($lecteurs, $regles);
+
+        $masques = [];
+        foreach ($lecteurs as $id => $lecteur) {
+            $masques[$id] = [];
+            foreach ($regles as $chapterId => $regle) {
+                if (! $this->voit($lecteur, $regle, $arrivees[$regle->classeId ?? 0][$id] ?? null)) {
+                    $masques[$id][] = $chapterId;
+                }
+            }
         }
 
-        $lanceurs = array_filter(
-            $this->nonDiffuses($chapterIds),
-            static fn (?int $lanceur): bool => $lanceur !== $user->id,
-        );
-
-        return array_keys($lanceurs);
+        return $masques;
     }
 
     public function masque(Chapter $chapter, User $user): bool
@@ -93,9 +100,21 @@ final class DiffusionDesEnregistrements
     /** L'adresse du fichier, que le statut de l'enregistrement donne : la même règle. */
     public function adresseServiePour(SeanceRecording $recording, User $user): bool
     {
-        return $this->voitTout($user)
-            || $recording->started_by_user_id === $user->id
-            || $this->diffuse($recording);
+        $regle = $this->regles->de($recording);
+        $arrivee = $this->doitLireLArrivee($user, $regle) && $regle->classeId !== null
+            ? $this->arrivees->des([$user->id], $regle->classeId)[$user->id] ?? null
+            : null;
+
+        return $this->voit($user, $regle, $arrivee);
+    }
+
+    private function voit(User $lecteur, RegleDEnregistrement $regle, ?string $arrivee): bool
+    {
+        if ($this->voitTout($lecteur) || $regle->lanceur === $lecteur->id) {
+            return true;
+        }
+
+        return $regle->diffuse && ($regle->reutilisable || $regle->presentLeJourDuCours($arrivee));
     }
 
     private function voitTout(User $user): bool
@@ -103,48 +122,36 @@ final class DiffusionDesEnregistrements
         return $user->isPlatformSupradmin() || $user->isManager();
     }
 
-    /**
-     * Le lanceur de chaque chapitre non diffusé. Le DERNIER enregistrement d'un chapitre fait foi :
-     * c'est son fichier que le chapitre sert (`SeanceRecordingAttachmentResolver::upsertVideoChapter`).
-     *
-     * @param  iterable<mixed>  $chapterIds
-     * @return array<int, int|null>
-     */
-    private function nonDiffuses(iterable $chapterIds): array
+    /** Seuls la Diffusion sans Réutilisation, pour un lecteur ni gestion ni lanceur, demandent l'arrivée. */
+    private function doitLireLArrivee(User $lecteur, RegleDEnregistrement $regle): bool
     {
-        $ids = [];
-        foreach ($chapterIds as $id) {
-            if (is_numeric($id)) {
-                $ids[] = (int) $id;
-            }
-        }
-        if ($ids === []) {
-            return [];
-        }
-
-        // Explicite sur les chapitres donnés, sans s'en remettre à l'établissement courant : le
-        // décrochage se calcule hors de toute requête.
-        $derniers = SeanceRecording::withoutGlobalScope('institution')
-            ->whereIn('chapter_id', $ids)
-            ->orderBy('id')
-            ->get(['id', 'seance_id', 'chapter_id', 'started_by_user_id'])
-            ->keyBy('chapter_id');
-
-        $masques = [];
-        foreach ($derniers as $chapterId => $recording) {
-            if (! $this->diffuse($recording)) {
-                $masques[(int) $chapterId] = $recording->started_by_user_id;
-            }
-        }
-
-        return $masques;
+        return $regle->diffuse && ! $regle->reutilisable
+            && ! $this->voitTout($lecteur) && $regle->lanceur !== $lecteur->id;
     }
 
-    private function diffuse(SeanceRecording $recording): bool
+    /**
+     * Le jour d'arrivée des lecteurs, pour les seules classes où la règle le demande.
+     *
+     * @param  array<int, User>  $lecteurs
+     * @param  array<int, RegleDEnregistrement>  $regles
+     * @return array<int, array<int, string|null>> par classe, puis par compte
+     */
+    private function arriveesUtiles(array $lecteurs, array $regles): array
     {
-        $lanceur = $recording->started_by_user_id;
+        $parClasse = [];
+        foreach ($regles as $regle) {
+            foreach ($lecteurs as $id => $lecteur) {
+                if ($regle->classeId !== null && $this->doitLireLArrivee($lecteur, $regle)) {
+                    $parClasse[$regle->classeId][$id] = $id;
+                }
+            }
+        }
 
-        return $lanceur !== null
-            && $this->consents->grantedByAccount($lanceur, ConsentPurpose::Diffusion, (int) $recording->seance_id);
+        $arrivees = [];
+        foreach ($parClasse as $classeId => $comptes) {
+            $arrivees[$classeId] = $this->arrivees->des(array_values($comptes), $classeId);
+        }
+
+        return $arrivees;
     }
 }

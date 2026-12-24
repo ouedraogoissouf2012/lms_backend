@@ -83,7 +83,7 @@ final class ContenuOrdreTotalTest extends TestCase
             $requetes[] = str_replace(['"', '`'], '', $requete->sql);
         });
 
-        $this->app->make(LessonChapterProgressCalculator::class)->calculate($apprenant->id, $lecon->id);
+        $this->app->make(LessonChapterProgressCalculator::class)->calculate($apprenant, $lecon->id);
 
         $lectureDesChapitres = array_values(array_filter(
             $requetes,

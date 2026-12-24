@@ -40,7 +40,7 @@ final class LessonChapterProgressCalculatorTest extends TestCase
     {
         $lesson = Lesson::factory()->create();
 
-        $result = $this->calculator->calculate($this->student->id, $lesson->id);
+        $result = $this->calculator->calculate($this->student, $lesson->id);
 
         self::assertSame([
             'total_chapters' => 0,
@@ -62,7 +62,7 @@ final class LessonChapterProgressCalculatorTest extends TestCase
             'institution_id' => $lesson->institution_id,
         ]);
 
-        $result = $this->calculator->calculate($this->student->id, $lesson->id);
+        $result = $this->calculator->calculate($this->student, $lesson->id);
 
         self::assertSame(2, $result['total_chapters']);
         self::assertSame(1, $result['completed_chapters']);

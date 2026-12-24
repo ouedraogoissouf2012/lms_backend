@@ -38,8 +38,8 @@ Décision du user (24/12) : faire appliquer chaque case.
    - la progression ne la compte plus (`LessonChapterProgressCalculator`) ;
    - le décrochage ne la compte plus (`ChapitresNonOuverts`) ;
    - le statut de l'enregistrement ne donne plus son adresse.
-   L'ordre de passage, la progression et le décrochage sont des notions d'élève : ils lisent la règle sans lecteur
-   (`masquesAuxApprenants`), le personnel n'écrivant jamais de progression.
+   Depuis la Réutilisation (point 6), la règle dépend de l'élève : l'ordre de passage, la progression et le
+   décrochage la lisent pour CHAQUE élève (`masquesPour`, `masquesParCompte` pour une classe en une passe).
 4. **La Diffusion se juge à la LECTURE**, à l'instant présent (`RecordingConsentGuard::grantedByAccount`). Un retrait
    masque une vidéo déjà faite, un nouvel accord la rend. Chaque visionnage est un nouvel usage de la donnée. Un
    retrait qui n'agirait que sur les enregistrements futurs laisserait « peut être retiré »
@@ -47,6 +47,23 @@ Décision du user (24/12) : faire appliquer chaque case.
    un retrait ne rend pas illicite le fichier déjà fait et ne l'efface pas.
 5. **Aucune Diffusion lisible = non diffusé.** Sans lanceur connu, ou sans aucun dépôt de Diffusion, la vidéo reste
    cachée aux élèves. C'est la règle du consentement (#716) : son absence vaut refus.
+6. **La Réutilisation (PR-2, décision du user du 24/12).** Avec la Diffusion mais sans Réutilisation du lanceur,
+   la vidéo n'est montrée qu'aux élèves PRÉSENTS dans la classe le jour du cours : arrivés ce jour-là ou avant. Avec
+   la Réutilisation, aussi à ceux arrivés après. Mêmes points d'application, même jugement à la lecture.
+   - Le **jour du cours** : `seances.date_seance`, à défaut le jour du démarrage de l'enregistrement.
+   - Le **jour d'arrivée** (`ArriveeDansLaClasse`), par la porte de `CompositeEnrollmentSource` : le pivot local
+     d'abord (`date_inscription`, à défaut la création de la ligne), sinon le miroir KLASSCI (`user_classes`).
+   - **KLASSCI : la PREMIÈRE synchronisation** (`user_classes.created_at`), pas `synced_at`, que
+     `StudentClassSynchronizer::remplacerLaClasse` réécrit à chaque connexion. Avec `synced_at`, un élève présent
+     au cours paraîtrait arrivé après dès sa connexion suivante. **Limite acceptée par le user** : KLASSCI ne
+     transmet pas la date d'inscription. Un élève inscrit avant le cours mais synchronisé pour la première fois
+     après paraît arrivé après, et ne voit la vidéo que si la Réutilisation est accordée.
+   - **Arrivée inconnue = pas présent** (règle prudente). Aucune ligne, ou aucune date sur la ligne : rien ne prouve
+     la présence au cours, et la vidéo ne sort pas sans la Réutilisation du lanceur. C'est la règle du point 5
+     appliquée à la présence. Les deux replis (création de la ligne, première synchronisation) sont des bornes
+     hautes : une ligne n'est jamais écrite avant l'arrivée qu'elle constate. Ils ne font jamais paraître un élève
+     présent plus tôt qu'il ne l'était.
+   - La Réutilisation des APPRENANTS entendus s'y ajoutera avec la PR-3.
 
 ## Conséquences et limites, déclarées
 
@@ -61,4 +78,4 @@ Décision du user (24/12) : faire appliquer chaque case.
   transaction du rattachement), le chapitre n'est pas encore un enregistrement gouverné. Si cette écriture échoue,
   il le reste. Dette tracée : rattacher et lier dans la même transaction.
 - Un chapitre `jibri` sans ligne `seance_recordings` (téléversé, ou rattaché à la main) n'est pas gouverné ici.
-- La Réutilisation, et les cases de l'élève, relèvent des PR suivantes de #1917, après les décisions du user.
+- Les cases de l'élève (Captation, Diffusion, Réutilisation des apprenants entendus) relèvent de la PR-3.

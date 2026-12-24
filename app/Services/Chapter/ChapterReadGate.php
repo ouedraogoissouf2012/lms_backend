@@ -28,8 +28,8 @@ use App\Services\Visio\Recording\DiffusionDesEnregistrements;
  * {@see LectureDeLecon::InscriptionNonActive} : il n'a toujours aucun accès, et son
  * refus dit ce motif. La ressource ne se révèle qu'à l'élève de SA classe.
  *
- * #1917 : un enregistrement dont le lanceur refuse la Diffusion est inexistant (404) pour tout
- * autre lecteur que la gestion et ce lanceur ({@see DiffusionDesEnregistrements}).
+ * #1917 : un enregistrement que les cases Diffusion et Réutilisation de son lanceur ne montrent pas à
+ * ce lecteur est inexistant (404) pour lui ({@see DiffusionDesEnregistrements}).
  */
 final class ChapterReadGate
 {

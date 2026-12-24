@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\DB;
  * - Ouvert : une ligne `chapter_progress` existe pour l'élève. Elle n'est écrite qu'au premier
  *   temps enregistré sur le chapitre, ou à sa fin (`ChapterTimeRecorder`) : un chapitre affiché
  *   sans aucun temps enregistré compte comme non ouvert (déclaré).
- * - #1917 : un enregistrement dont la Diffusion est refusée ne compte pas. L'élève ne le voit pas,
- *   il ne peut pas l'ouvrir.
+ * - #1917 : un enregistrement que l'élève ne voit pas ne compte pas pour lui (Diffusion refusée, ou
+ *   Réutilisation refusée et élève arrivé après le cours) : il ne peut pas l'ouvrir. Le total est donc
+ *   PAR élève.
  */
 final class ChapitresNonOuverts
 {
@@ -34,7 +35,7 @@ final class ChapitresNonOuverts
 
     /**
      * @param  Collection<int, User>  $eleves
-     * @return array{total: int, ouverts: array<int, int>} par compte, le nombre de chapitres ouverts
+     * @return array{totaux: array<int, int>, ouverts: array<int, int>} par compte : les chapitres qu'il voit, et ceux qu'il a ouverts
      */
     public function de(Classe $classe, Collection $eleves, CarbonInterface $maintenant): array
     {
@@ -48,30 +49,56 @@ final class ChapitresNonOuverts
             ->where('published_at', '<=', $publieesAvant)
             ->pluck('id')
             ->all();
+        /** @var list<int> $chapitres */
         $chapitres = $lecons === [] ? [] : Chapter::query()->withoutGlobalScope('institution')
             ->where('institution_id', $institutionId)
             ->whereIn('lesson_id', $lecons)
             ->pluck('id')
+            ->map(static fn (mixed $id): int => is_numeric($id) ? (int) $id : 0)
             ->all();
-        $masques = $this->diffusion->masquesAuxApprenants($chapitres);
-        $chapitres = array_values(array_filter($chapitres, static fn (mixed $id): bool => ! (is_numeric($id) && in_array((int) $id, $masques, true))));
 
-        if ($chapitres === [] || $eleves->isEmpty()) {
-            return ['total' => count($chapitres), 'ouverts' => []];
+        // Chaque élève a SES chapitres : une vidéo qu'il ne voit pas n'est pas un retard (#1917).
+        $masques = $this->diffusion->masquesParCompte($eleves, $chapitres);
+        $totaux = [];
+        foreach ($eleves as $eleve) {
+            $totaux[$eleve->id] = count(array_diff($chapitres, $masques[$eleve->id] ?? []));
         }
 
-        // Les chapitres et les élèves sont déjà ceux de l'école : la ligne de progression n'a pas
-        // à porter son `institution_id`, qu'une ligne ancienne peut ne pas avoir.
-        /** @var array<int, int> $ouverts */
-        $ouverts = DB::table('chapter_progress')
-            ->whereIn('chapter_id', $chapitres)
-            ->whereIn('user_id', $eleves->map(static fn (User $eleve): int => (int) $eleve->id)->all())
-            ->groupBy('user_id')
-            ->selectRaw('user_id, COUNT(DISTINCT chapter_id) AS ouverts')
-            ->pluck('ouverts', 'user_id')
-            ->map(static fn (mixed $n): int => is_numeric($n) ? (int) $n : 0)
-            ->all();
+        return ['totaux' => $totaux, 'ouverts' => $this->ouverts($chapitres, $eleves, $masques)];
+    }
 
-        return ['total' => count($chapitres), 'ouverts' => $ouverts];
+    /**
+     * Par compte, les chapitres qu'il voit et qu'il a ouverts.
+     *
+     * Les chapitres et les élèves sont déjà ceux de l'école : la ligne de progression n'a pas à porter
+     * son `institution_id`, qu'une ligne ancienne peut ne pas avoir.
+     *
+     * @param  list<int>  $chapitres
+     * @param  Collection<int, User>  $eleves
+     * @param  array<int, list<int>>  $masques
+     * @return array<int, int>
+     */
+    private function ouverts(array $chapitres, Collection $eleves, array $masques): array
+    {
+        if ($chapitres === [] || $eleves->isEmpty()) {
+            return [];
+        }
+
+        $ouverts = [];
+        $lignes = DB::table('chapter_progress')
+            ->whereIn('chapter_id', $chapitres)
+            ->whereIn('user_id', $eleves->map(static fn (User $eleve): int => $eleve->id)->all())
+            ->distinct()
+            ->get(['user_id', 'chapter_id']);
+
+        foreach ($lignes as $ligne) {
+            $compte = is_numeric($ligne->user_id) ? (int) $ligne->user_id : 0;
+            $chapitre = is_numeric($ligne->chapter_id) ? (int) $ligne->chapter_id : 0;
+            if (! in_array($chapitre, $masques[$compte] ?? [], true)) {
+                $ouverts[$compte] = ($ouverts[$compte] ?? 0) + 1;
+            }
+        }
+
+        return $ouverts;
     }
 }

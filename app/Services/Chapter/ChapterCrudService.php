@@ -53,7 +53,7 @@ final class ChapterCrudService
             if ($refus !== null) {
                 return LectureDeLecon::enReponse($refus);
             }
-            // #1917 : sans les enregistrements dont la Diffusion est refusée à ce lecteur.
+            // #1917 : sans les enregistrements que la Diffusion et la Réutilisation cachent à ce lecteur.
             $chapters = $this->diffusion->visiblesPour($user, $lesson->chapters()->ordered()->get());
 
             return [

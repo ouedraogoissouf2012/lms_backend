@@ -7,6 +7,7 @@ namespace App\Services\Chapter;
 use App\Models\Chapter;
 use App\Models\ChapterProgress;
 use App\Models\KnowledgeCheck;
+use App\Models\User;
 use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 
 /**
@@ -17,8 +18,9 @@ use App\Services\Visio\Recording\DiffusionDesEnregistrements;
  * précédent est un quiz obligatoire réussi. Le premier chapitre est toujours
  * accessible.
  *
- * #1917 : le « précédent » est le précédent que l'élève VOIT. Un enregistrement dont la Diffusion
- * est refusée est sauté, sinon l'élève resterait bloqué derrière un chapitre qu'il ne peut pas ouvrir.
+ * #1917 : le « précédent » est le précédent que CET élève voit. Un enregistrement qu'il ne voit pas
+ * (Diffusion refusée, ou Réutilisation refusée et élève arrivé après le cours) est sauté, sinon
+ * l'élève resterait bloqué derrière un chapitre qu'il ne peut pas ouvrir.
  */
 final class ChapterAccessGate
 {
@@ -27,7 +29,7 @@ final class ChapterAccessGate
     /**
      * L'utilisateur peut-il accéder à ce chapitre ?
      */
-    public function canAccess(int $userId, Chapter $chapter): bool
+    public function canAccess(User $user, Chapter $chapter): bool
     {
         // Fix E2E #211 flow 3 : la colonne DB est `order` (pas `position`,
         // qui n'a jamais existe) — l'attribut inexistant valait toujours null
@@ -38,7 +40,7 @@ final class ChapterAccessGate
         }
 
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
-            ->whereNotIn('id', $this->masques($chapter))
+            ->whereNotIn('id', $this->masques($chapter, $user))
             ->whereNotNull('order')
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
@@ -55,7 +57,7 @@ final class ChapterAccessGate
                 ->first();
 
             if ($quiz && $quiz->is_required) {
-                $progress = ChapterProgress::where('user_id', $userId)
+                $progress = ChapterProgress::where('user_id', $user->id)
                     ->where('chapter_id', $previousChapter->id)
                     ->first();
 
@@ -64,7 +66,7 @@ final class ChapterAccessGate
         }
 
         // Sinon le chapitre précédent doit être complété
-        $previousProgress = ChapterProgress::where('user_id', $userId)
+        $previousProgress = ChapterProgress::where('user_id', $user->id)
             ->where('chapter_id', $previousChapter->id)
             ->first();
 
@@ -77,10 +79,10 @@ final class ChapterAccessGate
      *
      * @return array{chapter_id:int, chapter_title:string, quiz_title:string, passing_score:int}|null
      */
-    public function blockingQuiz(Chapter $chapter): ?array
+    public function blockingQuiz(Chapter $chapter, User $user): ?array
     {
         $previousChapter = Chapter::where('lesson_id', $chapter->lesson_id)
-            ->whereNotIn('id', $this->masques($chapter))
+            ->whereNotIn('id', $this->masques($chapter, $user))
             ->where('order', '<', $chapter->order)
             ->orderBy('order', 'desc')
             ->first();
@@ -106,10 +108,11 @@ final class ChapterAccessGate
         ];
     }
 
-    /** @return list<int> Les chapitres de la leçon qu'un élève ne voit pas. */
-    private function masques(Chapter $chapter): array
+    /** @return list<int> Les chapitres de la leçon que CET élève ne voit pas (sa date d'arrivée compte). */
+    private function masques(Chapter $chapter, User $user): array
     {
-        return $this->diffusion->masquesAuxApprenants(
+        return $this->diffusion->masquesPour(
+            $user,
             Chapter::where('lesson_id', $chapter->lesson_id)->pluck('id'),
         );
     }

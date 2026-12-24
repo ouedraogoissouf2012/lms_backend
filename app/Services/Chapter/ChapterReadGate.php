@@ -30,6 +30,10 @@ use App\Services\Visio\Recording\DiffusionDesEnregistrements;
  *
  * #1917 : un enregistrement que les cases Diffusion et Réutilisation de son lanceur ne montrent pas à
  * ce lecteur est inexistant (404) pour lui ({@see DiffusionDesEnregistrements}).
+ *
+ * #1918 : le supradmin de la plateforme ne lit AUCUN contenu pédagogique (décision du user : il gère
+ * les écoles, il ne voit que l'audit), ni aucun compte sans établissement. Les deux branches qui
+ * l'admettaient à toute leçon, donc aux enregistrements des séances, sont fermées ({@see horsDUneEcole()}).
  */
 final class ChapterReadGate
 {
@@ -51,12 +55,8 @@ final class ChapterReadGate
 
     public function lecture(?Chapter $chapter, ?User $user): LectureDeLecon
     {
-        if ($chapter === null || $user === null) {
+        if ($chapter === null || $user === null || $this->horsDUneEcole($user)) {
             return LectureDeLecon::Introuvable;
-        }
-
-        if ($user->isPlatformSupradmin()) {
-            return LectureDeLecon::Admise;
         }
 
         if ($chapter->institution_id !== $user->institution_id) {
@@ -78,12 +78,8 @@ final class ChapterReadGate
 
     public function lectureLecon(?Lesson $lesson, ?User $user): LectureDeLecon
     {
-        if ($lesson === null || $user === null) {
+        if ($lesson === null || $user === null || $this->horsDUneEcole($user)) {
             return LectureDeLecon::Introuvable;
-        }
-
-        if ($user->isPlatformSupradmin()) {
-            return LectureDeLecon::Admise;
         }
 
         if ($lesson->institution_id !== $user->institution_id) {
@@ -111,6 +107,15 @@ final class ChapterReadGate
         return $this->inscriptionNonActive((int) $lesson->classe_id, $user)
             ? LectureDeLecon::InscriptionNonActive
             : LectureDeLecon::Introuvable;
+    }
+
+    /**
+     * Le supradmin de la plateforme, ou tout compte sans établissement : aucun contenu à lire (#1918). Sans la
+     * seconde moitié, un chapitre sans établissement passait la comparaison des écoles (`null === null`).
+     */
+    private function horsDUneEcole(User $user): bool
+    {
+        return $user->isPlatformSupradmin() || $user->institution_id === null;
     }
 
     /** Une ligne non active dans CETTE classe, bornée EXPLICITEMENT à son établissement. */

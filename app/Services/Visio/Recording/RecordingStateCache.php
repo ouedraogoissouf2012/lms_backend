@@ -75,7 +75,7 @@ final class RecordingStateCache
             'is_recording' => false,
             'consent_required' => false,
             'consent_message' => self::CONSENT_MESSAGE,
-            'retention_days' => 365,
+            'retention_days' => DureeDeConservation::jours(),
             'can_download' => false,
         ];
     }
@@ -98,7 +98,7 @@ final class RecordingStateCache
             'is_recording' => ($state['status'] ?? null) === 'recording',
             'consent_required' => in_array($state['status'] ?? null, SeanceRecordingStatus::activeValues(), true),
             'consent_message' => self::CONSENT_MESSAGE,
-            'retention_days' => 365,
+            'retention_days' => DureeDeConservation::jours(),
             'can_download' => false,
         ];
     }

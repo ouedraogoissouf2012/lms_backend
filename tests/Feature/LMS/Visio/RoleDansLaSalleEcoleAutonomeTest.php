@@ -24,8 +24,8 @@ use Tests\TestCase;
  * dans la pile visio : jicofo, avec son authentification active, rend « owner » tout porteur de jeton
  * (docs/ops/visio-roles.md). Le jeton du LMS, lui, disait juste. Ce test fige ce que le LMS doit continuer à
  * dire. Seuls l'enseignant propriétaire et la gestion reçoivent `moderator: "true"`. Un élève reçoit "false",
- * un enseignant qui n'est pas propriétaire ne reçoit aucun jeton, et le droit rendu à l'interface
- * (`can_manage_recording`) est le même que celui du jeton.
+ * un enseignant qui n'est pas propriétaire ne reçoit aucun jeton. Le droit d'enregistrer rendu à l'interface
+ * (`can_manage_recording`) est une autre question (#1918) : seul l'enseignant propriétaire l'a.
  *
  * Il couvre ce que la garde existante laisse dans l'ombre : école autonome (séance locale, classe locale,
  * aucun identifiant KLASSCI) et jeton porteur réel (`asTenant`, et non `Sanctum::actingAs`). Le tenant est
@@ -57,28 +57,28 @@ final class RoleDansLaSalleEcoleAutonomeTest extends TestCase
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->eleveDe($this->classe)), false);
+        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->eleveDe($this->classe)), false, false);
     }
 
     public function test_l_enseignant_auteur_de_la_seance_entre_moderateur(): void
     {
         $auteur = $this->compte('teacher');
 
-        $this->assertRoleDansLaSalle($this->rejoindre($this->seanceLocaleActive($auteur), $auteur), true);
+        $this->assertRoleDansLaSalle($this->rejoindre($this->seanceLocaleActive($auteur), $auteur), true, true);
     }
 
     public function test_un_coordinateur_de_l_ecole_entre_moderateur(): void
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('coordinator')), true);
+        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('coordinator')), true, false);
     }
 
     public function test_un_admin_de_l_ecole_entre_moderateur(): void
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('admin')), true);
+        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('admin')), true, false);
     }
 
     public function test_un_enseignant_qui_n_est_pas_l_auteur_n_obtient_aucun_jeton(): void
@@ -108,19 +108,19 @@ final class RoleDansLaSalleEcoleAutonomeTest extends TestCase
     }
 
     /**
-     * Le claim que prosody lit (une CHAÎNE, `VisioAccessTokenIssuer`) et le droit rendu à l'interface disent la
-     * même chose : deux sources pour la même question finiraient par se contredire (#673).
+     * Le claim que prosody lit (une CHAÎNE, `VisioAccessTokenIssuer`), et le droit d'enregistrer rendu à
+     * l'interface, qui suit `recording/start` et non le statut de modérateur (#1918).
      *
      * @param  TestResponse<Response>  $reponse
      */
-    private function assertRoleDansLaSalle(TestResponse $reponse, bool $moderateur): void
+    private function assertRoleDansLaSalle(TestResponse $reponse, bool $moderateur, bool $enregistre): void
     {
         $reponse->assertOk()->assertJsonPath('data.visio_token_available', true);
 
         $claims = $this->claims((string) $reponse->json('data.visio_token'));
 
         self::assertSame($moderateur ? 'true' : 'false', $claims['context']['user']['moderator']);
-        self::assertSame($moderateur, $reponse->json('data.can_manage_recording'));
+        self::assertSame($enregistre, $reponse->json('data.can_manage_recording'));
     }
 
     /**

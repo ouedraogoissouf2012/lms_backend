@@ -29,6 +29,6 @@ final readonly class RegleDEnregistrement
      */
     public function presentLeJourDuCours(?string $arrivee): bool
     {
-        return $arrivee !== null && $this->jourDuCours !== null && $arrivee <= $this->jourDuCours;
+        return $arrivee === null || ($this->jourDuCours !== null && $arrivee < $this->jourDuCours);
     }
 }

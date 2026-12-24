@@ -50,7 +50,7 @@ final class DecrochageDeLaClasse
             $raisons = array_values(array_filter([
                 $this->sansConnexion($eleve, $reglages, $maintenant),
                 $this->remisesManquees($remises['attendues'], $remises['remises'][(int) $eleve->id] ?? 0, $reglages),
-                $this->chapitresNonOuverts($chapitres['total'], $chapitres['ouverts'][(int) $eleve->id] ?? 0, $reglages),
+                $this->chapitresNonOuverts($chapitres['totaux'][(int) $eleve->id] ?? 0, $chapitres['ouverts'][(int) $eleve->id] ?? 0, $reglages),
             ]));
             if ($raisons !== []) {
                 $aSuivre[] = ['compte_id' => (int) $eleve->id, 'nom' => (string) $eleve->name, 'derniere_connexion' => $eleve->last_login_at?->toIso8601String(), 'raisons' => $raisons];

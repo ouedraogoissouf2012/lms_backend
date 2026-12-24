@@ -83,7 +83,7 @@ final class SeanceRecordingControlService
             $recording = SeanceRecording::query()->create([
                 'seance_id' => $seance->id,
                 'institution_id' => $seance->institution_id,
-                // Le lanceur : sa case « Diffusion » décide qui revoit la vidéo (#1917).
+                // Le lanceur : ses cases Diffusion et Réutilisation décident qui revoit la vidéo (#1917).
                 'started_by_user_id' => $user->id,
                 'status' => SeanceRecordingStatus::Recording,
                 'started_at' => now(),

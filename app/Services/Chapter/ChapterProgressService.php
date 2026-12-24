@@ -36,7 +36,7 @@ final class ChapterProgressService
             return $refus;
         }
 
-        $progress = $this->progressCalculator->calculate($user->id, $lessonId);
+        $progress = $this->progressCalculator->calculate($user, $lessonId);
 
         return [
             'status' => 200,
@@ -65,11 +65,11 @@ final class ChapterProgressService
             ->where('chapter_id', $chapterId)
             ->first();
 
-        $canAccess = $this->accessGate->canAccess($userId, $chapter);
+        $canAccess = $this->accessGate->canAccess($user, $chapter);
 
         $blockedByQuiz = null;
         if (! $canAccess) {
-            $blockedByQuiz = $this->accessGate->blockingQuiz($chapter);
+            $blockedByQuiz = $this->accessGate->blockingQuiz($chapter, $user);
         }
 
         return [
@@ -136,7 +136,7 @@ final class ChapterProgressService
         $progress->terminer();
         $progress->save();
 
-        $lessonProgress = $this->progressCalculator->calculate($userId, $chapter->lesson_id);
+        $lessonProgress = $this->progressCalculator->calculate($user, $chapter->lesson_id);
 
         return [
             'status' => 200,

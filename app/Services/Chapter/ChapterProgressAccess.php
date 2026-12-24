@@ -37,7 +37,7 @@ final class ChapterProgressAccess
             : $this->gate->refusLectureChapitre($chapter, $user);
 
         if ($refus === null && $chapter !== null) {
-            if (! $sequentiel || $this->sequence->canAccess($user->id, $chapter)) {
+            if (! $sequentiel || $this->sequence->canAccess($user, $chapter)) {
                 return $chapter;
             }
             $refus = ['status' => 403, 'message' => 'Vous devez d\'abord completer le chapitre precedent'];

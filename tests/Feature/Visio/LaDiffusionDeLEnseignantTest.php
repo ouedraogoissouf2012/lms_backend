@@ -224,7 +224,7 @@ final class LaDiffusionDeLEnseignantTest extends TestCase
 
         $mesure = $this->app->make(ChapitresNonOuverts::class)->de($this->classe, collect([$this->eleve]), now());
 
-        self::assertSame(2, $mesure['total'], 'un chapitre que l\'élève ne voit pas compte comme non ouvert');
+        self::assertSame([$this->eleve->id => 2], $mesure['totaux'], 'un chapitre que l\'élève ne voit pas compte comme non ouvert');
     }
 
     #[DataProvider('volets')]
@@ -237,7 +237,7 @@ final class LaDiffusionDeLEnseignantTest extends TestCase
 
         $mesure = $this->app->make(ChapitresNonOuverts::class)->de($this->classe, collect([$this->eleve]), now());
 
-        self::assertSame(3, $mesure['total']);
+        self::assertSame([$this->eleve->id => 3], $mesure['totaux']);
     }
 
     public function test_le_demarrage_consigne_qui_a_lance_l_enregistrement(): void

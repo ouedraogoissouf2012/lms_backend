@@ -6,6 +6,7 @@ namespace App\Services\Chapter;
 
 use App\Models\Chapter;
 use App\Models\ChapterProgress;
+use App\Models\User;
 use App\Services\Visio\Recording\DiffusionDesEnregistrements;
 
 /**
@@ -13,7 +14,8 @@ use App\Services\Visio\Recording\DiffusionDesEnregistrements;
  * utilisateur — ex-`ChapterProgress::getLessonProgress` (H2 audit, §5).
  *
  * 2 requêtes fixes (chapitres + progressions keyBy) — pas de N+1. #1917 : plus celles des
- * enregistrements de la leçon, dont un refus de Diffusion retire la vidéo du compte de l'élève.
+ * enregistrements de la leçon : une vidéo que CET élève ne voit pas (Diffusion refusée, ou
+ * Réutilisation refusée et élève arrivé après le cours) ne compte pas.
  */
 final class LessonChapterProgressCalculator
 {
@@ -27,10 +29,10 @@ final class LessonChapterProgressCalculator
      *     chapters:array<int,array<string,mixed>>
      * }
      */
-    public function calculate(int $userId, int $lessonId): array
+    public function calculate(User $user, int $lessonId): array
     {
         $chapters = Chapter::where('lesson_id', $lessonId)->ordered()->get();
-        $masques = $this->diffusion->masquesAuxApprenants($chapters->modelKeys());
+        $masques = $this->diffusion->masquesPour($user, $chapters->modelKeys());
         $chapters = $chapters->reject(static fn (Chapter $chapter): bool => in_array($chapter->id, $masques, true))->values();
         $totalChapters = $chapters->count();
 
@@ -43,7 +45,7 @@ final class LessonChapterProgressCalculator
             ];
         }
 
-        $progressData = ChapterProgress::where('user_id', $userId)
+        $progressData = ChapterProgress::where('user_id', $user->id)
             ->whereIn('chapter_id', $chapters->pluck('id'))
             ->get()
             ->keyBy('chapter_id');

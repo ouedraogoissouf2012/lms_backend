@@ -92,7 +92,7 @@ final class IntervenantsDeLEnregistrement
             return self::refus(409, 'Aucun enregistrement n est en cours.', 'aucun_enregistrement_en_cours');
         }
 
-        $apprenant = $this->presents($seance, $apprenantId)[0] ?? null;
+        $apprenant = User::query()->find($apprenantId);
         $refus = $apprenant === null
             ? self::refus(422, 'Cet apprenant n est pas dans la visio.', 'hors_de_la_visio')
             : $this->refusDuConsentement($apprenant, $seance);

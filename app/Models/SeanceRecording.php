@@ -6,8 +6,8 @@ namespace App\Models;
 
 use App\Enums\RecordingFailureReason;
 use App\Enums\SeanceRecordingStatus;
-use App\Services\Visio\Recording\DureeDeConservation;
 use App\Models\Traits\BelongsToInstitution;
+use App\Services\Visio\Recording\DureeDeConservation;
 use Database\Factories\SeanceRecordingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;

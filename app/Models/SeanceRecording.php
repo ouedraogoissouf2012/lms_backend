@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Enums\RecordingFailureReason;
 use App\Enums\SeanceRecordingStatus;
+use App\Services\Visio\Recording\DureeDeConservation;
 use App\Models\Traits\BelongsToInstitution;
 use Database\Factories\SeanceRecordingFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -108,7 +109,7 @@ final class SeanceRecording extends Model
             'is_recording' => $status === SeanceRecordingStatus::Recording,
             'consent_required' => $status->isActive(),
             'consent_message' => self::CONSENT_MESSAGE,
-            'retention_days' => 365,
+            'retention_days' => DureeDeConservation::jours(),
             'can_download' => false,
         ];
     }

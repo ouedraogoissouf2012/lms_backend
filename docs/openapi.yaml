@@ -5752,7 +5752,7 @@ components:
               type: boolean
             can_manage_recording:
               type: boolean
-              description: "Decide par le serveur : coordinateur, administrateur ou enseignant de la seance."
+              description: "Decide par le serveur : vrai si ce compte peut lancer l'enregistrement (recording/start), c'est-a-dire l'enseignant proprietaire de la seance. La gestion de l'ecole modere la salle sans enregistrer (#1918)."
 
     ErrorWithDetail:
       type: object

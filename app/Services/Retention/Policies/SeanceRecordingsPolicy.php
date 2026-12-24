@@ -7,6 +7,7 @@ namespace App\Services\Retention\Policies;
 use App\Models\SeanceRecording;
 use App\Services\Retention\Concerns\NamesTheRow;
 use App\Services\Retention\RetentionPolicy;
+use App\Services\Visio\Recording\DureeDeConservation;
 use App\Services\Visio\Recording\SeanceRecordingRetentionService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -50,14 +51,12 @@ final class SeanceRecordingsPolicy implements RetentionPolicy
     }
 
     /**
-     * Un an. L'ancienne commande le lisait dans `recordings.retention_days` ;
-     * `purge:run --days=` permet toujours de l'imposer au coup par coup.
+     * La durée de conservation, lue à sa source unique ({@see DureeDeConservation}, #1918), celle que l'écran
+     * affiche ; `purge:run --days=` permet toujours de l'imposer au coup par coup.
      */
     public function defaultGraceDays(): int
     {
-        $brut = config('recordings.retention_days', 365);
-
-        return is_numeric($brut) && (int) $brut > 0 ? (int) $brut : 365;
+        return DureeDeConservation::jours();
     }
 
     public function eligible(CarbonInterface $cutoff): Builder

@@ -10,6 +10,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Services\Seances\FenetreVisio;
 use App\Services\Seances\Mutations\ParticipantValidationService;
+use App\Services\Visio\Recording\SeanceRecordingAccessService;
 use App\Support\Logging\CaughtExceptionLog;
 use Illuminate\Http\Request;
 use Psr\Log\LoggerInterface;
@@ -43,6 +44,7 @@ final class VisioParticipantSessionService
         private readonly VisioAccessTokenIssuer $tokenIssuer,
         private readonly VisioActorAuthorization $actorAuthorization,
         private readonly CaughtExceptionLog $journal,
+        private readonly SeanceRecordingAccessService $enregistrements,
     ) {}
 
     /**
@@ -238,12 +240,12 @@ final class VisioParticipantSessionService
     {
         $room = $visio->visio_room_id;
 
-        // Calcule UNE fois, servi deux fois : c'est ce qui rend impossible la
-        // divergence entre ce que l'interface propose et ce que la salle
-        // accepte. Deux sources pour la meme question finiraient par se
-        // contredire - la lecon de #673, ou le LMS et Jitsi tenaient chacun
-        // leur verite sur le meme enregistrement.
+        // Deux questions, chacune a SA source (#1918). Moderer la salle : la gestion de l'ecole ou
+        // l'enseignant proprietaire (canManage). Lancer l'enregistrement : ce que recording/start
+        // accorde (canControl, l'enseignant proprietaire). Le drapeau recopiait le statut de
+        // moderateur : un coordinateur voyait « Enregistrer le cours », puis recevait un 403.
         $peutGerer = $this->actorAuthorization->canManage($visio, $user);
+        $peutEnregistrer = $this->enregistrements->canControl($visio, $user);
 
         if (! $this->tokenIssuer->isConfigured() || ! is_string($room) || $room === '') {
             $this->logger->warning('Acces visio sans jeton : configuration Jitsi absente', [
@@ -254,7 +256,7 @@ final class VisioParticipantSessionService
             return [
                 'visio_token' => null,
                 'visio_token_available' => false,
-                'can_manage_recording' => $peutGerer,
+                'can_manage_recording' => $peutEnregistrer,
             ];
         }
 
@@ -267,7 +269,7 @@ final class VisioParticipantSessionService
                 FenetreVisio::expirationDuJeton($visio, now()),
             ),
             'visio_token_available' => true,
-            'can_manage_recording' => $peutGerer,
+            'can_manage_recording' => $peutEnregistrer,
         ];
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\SeanceRecording;
+use App\Services\Visio\Recording\DureeDeConservation;
 use App\Services\Visio\Recording\RecordingRetentionResult;
 use App\Services\Visio\Recording\SeanceRecordingRetentionService;
 use App\Support\Config\LecteurDEntiers;
@@ -35,7 +36,7 @@ final class PurgeSeanceRecordings extends Command
             return self::INVALID;
         }
 
-        $days = $entiers->positif($config->get('recordings.retention_days'), 365);
+        $days = DureeDeConservation::jours();
         $chunkSize = $entiers->positif($config->get('recordings.purge_chunk_size'), 100);
         $cutoff = now()->subDays($days);
         $result = new RecordingRetentionResult;

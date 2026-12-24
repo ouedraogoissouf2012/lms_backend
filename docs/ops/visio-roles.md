@@ -15,7 +15,9 @@ ni lancer ou arrêter un enregistrement.
 1. **Le LMS** signe le jeton d'entrée (`VisioAccessTokenIssuer`). Le claim
    `context.user.moderator` vaut `"true"` seulement si `VisioActorAuthorization::canManage` le
    dit, c'est-à-dire pour l'enseignant propriétaire ou la gestion de l'école. Sinon il vaut
-   `"false"`. Le même calcul donne `can_manage_recording` à l'interface.
+   `"false"`. Le droit d'enregistrer rendu à l'interface (`can_manage_recording`) est une autre question
+   (#1918) : il suit `recording/start` (`SeanceRecordingAccessService::canControl`), donc l'enseignant
+   propriétaire seul. La gestion de l'école modère la salle sans lancer l'enregistrement.
    Garde : `tests/Feature/LMS/Visio/RoleDansLaSalleEcoleAutonomeTest.php` et
    `JoinVisioAccessTokenTest.php`.
 2. **Prosody** vérifie le jeton (`token_verification`). Le module `token_affiliation` pose

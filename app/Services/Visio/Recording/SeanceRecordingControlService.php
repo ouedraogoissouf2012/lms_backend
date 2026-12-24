@@ -208,7 +208,7 @@ final class SeanceRecordingControlService
                 'success' => true,
                 'data' => [
                     'recording' => $recording,
-                    'politique' => $this->politique->servie(),
+                    'politique' => null,
                     'apprenants_pouvant_parler' => $this->intervenants->pouvantParler($seance, $user),
                 ],
             ],

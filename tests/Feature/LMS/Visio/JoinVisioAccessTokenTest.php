@@ -249,7 +249,9 @@ final class JoinVisioAccessTokenTest extends TestCase
         )->json('data.visio_token'));
 
         self::assertSame('Awa Traoré', $claims['context']['user']['name']);
-        self::assertSame('awa@example.test', $claims['context']['user']['email']);
+        // #1925 : le compte, en chaîne ; jamais l'e-mail (presence_identity le diffuserait à toute la salle).
+        self::assertSame((string) $user->id, $claims['context']['user']['id']);
+        self::assertArrayNotHasKey('email', $claims['context']['user']);
         self::assertSame('false', $claims['context']['user']['moderator']);
     }
 

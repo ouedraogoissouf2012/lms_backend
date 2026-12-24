@@ -102,7 +102,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
 
     public function test_the_room_claim_is_the_exact_room_never_a_wildcard(): void
     {
-        $token = $this->issuer()->issue('lms_abc123', 'Awa Traoré', 'awa@ecole.ci', false, $this->expiration());
+        $token = $this->issuer()->issue('lms_abc123', 'Awa Traoré', 42, false, $this->expiration());
 
         $payload = $this->decodePayload($token);
 
@@ -114,8 +114,8 @@ final class VisioAccessTokenIssuerTest extends TestCase
     {
         $issuer = $this->issuer();
 
-        $a = $this->decodePayload($issuer->issue('lms_classe_a', 'Awa', 'a@e.ci', false, $this->expiration()));
-        $b = $this->decodePayload($issuer->issue('lms_classe_b', 'Awa', 'a@e.ci', false, $this->expiration()));
+        $a = $this->decodePayload($issuer->issue('lms_classe_a', 'Awa', 42, false, $this->expiration()));
+        $b = $this->decodePayload($issuer->issue('lms_classe_b', 'Awa', 42, false, $this->expiration()));
 
         self::assertNotSame($a['room'], $b['room']);
     }
@@ -124,7 +124,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
 
     public function test_the_signature_is_verifiable_with_the_shared_secret(): void
     {
-        $token = $this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration());
+        $token = $this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration());
 
         [$header, $payload, $signature] = explode('.', $token);
 
@@ -137,7 +137,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
 
     public function test_a_tampered_payload_breaks_the_signature(): void
     {
-        $token = $this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration());
+        $token = $this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration());
         [$header, $payload, $signature] = explode('.', $token);
 
         // Un attaquant remplace la salle par un joker.
@@ -151,7 +151,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
 
     public function test_the_algorithm_is_pinned_to_hs256(): void
     {
-        $token = $this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration());
+        $token = $this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration());
         $header = json_decode((string) base64_decode(strtr(explode('.', $token)[0], '-_', '+/'), true), true);
 
         self::assertIsArray($header);
@@ -163,7 +163,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
 
     public function test_issuer_audience_and_subject_match_the_server_configuration(): void
     {
-        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration()));
+        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration()));
 
         self::assertSame(self::APP_ID, $payload['iss'], 'Doit valoir JWT_APP_ID.');
         self::assertSame(self::AUDIENCE, $payload['aud'], 'Doit figurer dans JWT_ACCEPTED_AUDIENCES.');
@@ -180,7 +180,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'UTC'));
         $expiration = Carbon::parse('2026-11-19 15:05:00', 'UTC');
 
-        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $expiration));
+        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 42, false, $expiration));
 
         self::assertSame($expiration->getTimestamp(), $payload['exp']);
         self::assertIsInt($payload['nbf']);
@@ -206,7 +206,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
         Carbon::setTestNow(Carbon::parse('2026-11-19 10:00:00', 'UTC'));
 
         $this->expectException(\RuntimeException::class);
-        $this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, Carbon::parse($expiration, 'UTC'));
+        $this->issuer()->issue('lms_abc', 'Awa', 42, false, Carbon::parse($expiration, 'UTC'));
     }
 
     // ───────────────────── L'identité vient du serveur ─────────────────────
@@ -214,25 +214,69 @@ final class VisioAccessTokenIssuerTest extends TestCase
     public function test_the_displayed_identity_comes_from_the_payload_given_by_the_server(): void
     {
         $payload = $this->decodePayload(
-            $this->issuer()->issue('lms_abc', 'Awa Traoré', 'awa@ecole.ci', false, $this->expiration())
+            $this->issuer()->issue('lms_abc', 'Awa Traoré', 42, false, $this->expiration())
         );
 
         $user = $payload['context']['user'];
         self::assertIsArray($user);
         self::assertSame('Awa Traoré', $user['name']);
-        self::assertSame('awa@ecole.ci', $user['email']);
+    }
+
+    // ─────────────── #1925 : le compte, jamais l'e-mail ───────────────
+
+    /**
+     * #1925 : `context.user.id` relie le participant Jitsi au compte du LMS (« Donner la parole »).
+     *
+     * Une CHAÎNE, pas un nombre JSON : le module `presence_identity` de prosody recopie chaque clé de
+     * `context.user` comme texte d'un élément XML (`util.lib.lua:501-511`), et les exemples de Jitsi
+     * portent un identifiant textuel. Le front le compare à l'id du compte, en chaîne.
+     */
+    public function test_the_account_id_is_in_the_token_as_a_string(): void
+    {
+        $user = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration()))['context']['user'];
+
+        self::assertIsArray($user);
+        self::assertSame('42', $user['id']);
+    }
+
+    /**
+     * #1925 : l'e-mail n'est plus dans le jeton. `presence_identity` recopie TOUT `context.user` dans
+     * chaque présence, reçue par toute la salle : l'e-mail de chaque apprenant irait à tous ses
+     * camarades. Ni prosody (vérification du jeton) ni le LMS ne le lisent.
+     */
+    public function test_the_email_is_never_in_the_token(): void
+    {
+        $token = $this->issuer()->issue('lms_abc', 'Awa', 42, true, $this->expiration());
+        $user = $this->decodePayload($token)['context']['user'];
+
+        self::assertIsArray($user);
+        self::assertSame(['name', 'id', 'moderator'], array_keys($user));
+        self::assertStringNotContainsString('@', (string) base64_decode(strtr(explode('.', $token)[1], '-_', '+/'), true));
+    }
+
+    /** Deux comptes, deux identifiants : le lien compte ↔ participant ne se confond jamais. */
+    public function test_two_accounts_never_share_an_id(): void
+    {
+        $issuer = $this->issuer();
+        $a = $this->decodePayload($issuer->issue('lms_abc', 'Awa', 41, false, $this->expiration()))['context']['user'];
+        $b = $this->decodePayload($issuer->issue('lms_abc', 'Awa', 42, false, $this->expiration()))['context']['user'];
+
+        self::assertIsArray($a);
+        self::assertIsArray($b);
+        self::assertSame('41', $a['id']);
+        self::assertSame('42', $b['id']);
     }
 
     public function test_moderator_is_false_for_a_plain_participant(): void
     {
-        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration()));
+        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Awa', 42, false, $this->expiration()));
 
         self::assertSame('false', $payload['context']['user']['moderator']);
     }
 
     public function test_moderator_is_true_only_when_the_caller_says_so(): void
     {
-        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Prof', 'p@e.ci', true, $this->expiration()));
+        $payload = $this->decodePayload($this->issuer()->issue('lms_abc', 'Prof', 42, true, $this->expiration()));
 
         self::assertSame('true', $payload['context']['user']['moderator']);
     }
@@ -247,7 +291,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
     {
         $this->expectException(\RuntimeException::class);
 
-        $this->issuer(secret: null)->issue('lms_abc', 'Awa', 'a@e.ci', false, $this->expiration());
+        $this->issuer(secret: null)->issue('lms_abc', 'Awa', 42, false, $this->expiration());
     }
 
     public function test_is_configured_reports_the_missing_secret(): void
@@ -265,7 +309,7 @@ final class VisioAccessTokenIssuerTest extends TestCase
      */
     public function test_the_token_is_url_safe(): void
     {
-        $token = $this->issuer()->issue('lms_abc', 'Prénom Accentué É', 'a@e.ci', true, $this->expiration());
+        $token = $this->issuer()->issue('lms_abc', 'Prénom Accentué É', 42, true, $this->expiration());
 
         self::assertDoesNotMatchRegularExpression('#[+/=]#', $token);
         self::assertSame($token, rawurlencode($token));

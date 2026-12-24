@@ -84,9 +84,14 @@ final class LesDocumentsDeScolariteTest extends TestCase
         $document = DocumentEmis::query()->withoutGlobalScopes()->firstOrFail();
         $page = view('documents.scolarite', ['document' => $document])->render();
 
-        foreach ([$ecole->name, 'Awa &lt;Kaboré&gt;', '6e A', 'AF-2026-0001', $document->code_verification, '/documents/verification/'] as $attendu) {
-            self::assertStringContainsString($attendu, $page);
+        // Le TEXTE rendu, entités décodées, porte les valeurs telles quelles (#1923) : la page brute les échappe.
+        $texte = html_entity_decode($page, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        foreach ([$ecole->name, 'Awa <Kaboré>', '6e A', 'AF-2026-0001', $document->code_verification, '/documents/verification/'] as $attendu) {
+            self::assertStringContainsString($attendu, $texte);
         }
+        // Et l'échappement reste prouvé sur la page brute : un nom ne s'y glisse jamais comme balise.
+        self::assertStringContainsString('Awa &lt;Kaboré&gt;', $page);
+        self::assertStringNotContainsString('Awa <Kaboré>', $page);
         self::assertStringNotContainsString('taux', mb_strtolower($page), 'Aucun taux de présence fabriqué (dette tracée, lot 6).');
     }
 

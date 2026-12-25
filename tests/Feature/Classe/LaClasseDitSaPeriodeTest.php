@@ -25,7 +25,7 @@ use Tests\TestCase;
  * période en cours (#1651).
  *
  * - Lue sur `classes.training_session_id`, par le chargement groupé déjà en place : aucune requête par classe.
- * - Sans période, ou période supprimée : `null`, comme `is_active` (rien n'est inventé).
+ * - Sans période, ou période supprimée : `null` (rien n'est inventé). Depuis #1911, `is_active` ne la lit plus.
  * - École KLASSCI : la réponse de KLASSCI est relayée TELLE QUELLE (contrat de la route) ; aucune période LMS n'y est
  *   ajoutée.
  *

@@ -105,6 +105,8 @@ final class ClassesEcoleIndependanteTest extends TestCase
     public function test_l_enseignant_designe_lit_la_fiche_et_le_roster_actif(string $porte): void
     {
         [$ecole, $classe, $moi] = $this->classeEnseignee();
+        // #1911 : la capacité réglée est rendue dans la fiche, comme dans la liste.
+        $classe->forceFill(['effectif' => 4])->save();
         $actif = $this->membre($ecole, 'etudiant');
         $inactif = $this->membre($ecole, 'etudiant');
         $this->inscrire($actif, $classe, 'actif');
@@ -118,12 +120,27 @@ final class ClassesEcoleIndependanteTest extends TestCase
             ->assertJsonPath('data.matieres_disponibles.0.enseignants.0.id', $moi->getKey())
             ->assertJsonPath('data.statistiques.nombre_etudiants', 1)
             ->assertJsonPath('data.statistiques.nombre_matieres', 1)
-            ->assertJsonPath('data.statistiques.capacite_classe', null)
+            ->assertJsonPath('data.statistiques.capacite_classe', 4)
+            ->assertJsonPath('data.statistiques.taux_remplissage', 25.0)
             ->assertJsonPath('data.statistiques.nombre_seances_semaine', null)
             ->assertJsonPath('data.evaluations_programmees', [])
             ->assertJsonPath('data.emploi_temps_semaine', []);
         self::assertSame([$actif->getKey()], array_column((array) $reponse->json('data.etudiants'), 'id'));
         $reponse->assertJsonPath('data.etudiants.0.statut', 'actif');
+    }
+
+    /** #1911 — sans capacité réglée (0), la fiche ne l'invente pas : capacité et taux de remplissage `null`. */
+    #[DataProvider('portes')]
+    public function test_sans_capacite_reglee_la_fiche_ne_rend_ni_capacite_ni_taux(string $porte): void
+    {
+        [$ecole, $classe, $moi] = $this->classeEnseignee();
+        $classe->forceFill(['effectif' => 0])->save();
+        $this->inscrire($this->membre($ecole, 'etudiant'), $classe, 'actif');
+
+        $this->asTenant($moi)->getJson($porte.$classe->getKey())->assertOk()
+            ->assertJsonPath('data.statistiques.nombre_etudiants', 1)
+            ->assertJsonPath('data.statistiques.capacite_classe', null)
+            ->assertJsonPath('data.statistiques.taux_remplissage', null);
     }
 
     #[DataProvider('portes')]

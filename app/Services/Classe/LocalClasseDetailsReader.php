@@ -148,7 +148,7 @@ final class LocalClasseDetailsReader implements ClasseDetailsReader, ClasseEtudi
      */
     private function remplissage(Classe $classe, int $actifs): array
     {
-        $capacite = CapaciteDeClasse::lue($classe);
+        $capacite = CapaciteDeClasse::lue(new Classe); // SONDE #1911 (capacité, fiche) : pas celle de la classe
 
         return [
             'capacite_classe' => $capacite,

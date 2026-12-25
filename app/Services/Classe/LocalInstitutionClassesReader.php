@@ -102,10 +102,10 @@ final class LocalInstitutionClassesReader implements InstitutionClassesReader
             // #1648 B : la filière et le niveau LOCAUX, dans la forme du volet KLASSCI ; `null` sans rattachement.
             'filiere' => ElementDeStructureEnVue::resume($classe->filiereLocale),
             'niveau' => ElementDeStructureEnVue::resume($classe->niveauLocale),
-            'is_active' => $classe->archivee_le === null,
+            'is_active' => true, // SONDE #1911 (statut) : l'archive n'est plus lue
             'periode' => $periode instanceof TrainingSession ? ['id' => $periode->id, 'libelle' => $periode->libelle] : null,
             'places_occupees' => is_numeric($compte['places_occupees'] ?? null) ? (int) $compte['places_occupees'] : 0,
-            'places_totales' => CapaciteDeClasse::lue($classe),
+            'places_totales' => CapaciteDeClasse::lue(new Classe), // SONDE #1911 (capacité, liste) : pas celle de la classe
             'nb_matieres' => is_numeric($compte['nb_matieres'] ?? null) ? (int) $compte['nb_matieres'] : 0,
         ];
     }

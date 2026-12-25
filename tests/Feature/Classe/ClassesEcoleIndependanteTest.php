@@ -105,8 +105,9 @@ final class ClassesEcoleIndependanteTest extends TestCase
     public function test_l_enseignant_designe_lit_la_fiche_et_le_roster_actif(string $porte): void
     {
         [$ecole, $classe, $moi] = $this->classeEnseignee();
-        // #1911 : la capacité réglée est rendue dans la fiche, comme dans la liste.
-        $classe->forceFill(['effectif' => 4])->save();
+        // #1911 : la capacité réglée est rendue dans la fiche, comme dans la liste. 3 places pour 1 inscrit actif :
+        // un taux NON entier (33,33), que le JSON ne peut pas rendre comme un entier (25.0 y devient 25).
+        $classe->forceFill(['effectif' => 3])->save();
         $actif = $this->membre($ecole, 'etudiant');
         $inactif = $this->membre($ecole, 'etudiant');
         $this->inscrire($actif, $classe, 'actif');
@@ -120,8 +121,8 @@ final class ClassesEcoleIndependanteTest extends TestCase
             ->assertJsonPath('data.matieres_disponibles.0.enseignants.0.id', $moi->getKey())
             ->assertJsonPath('data.statistiques.nombre_etudiants', 1)
             ->assertJsonPath('data.statistiques.nombre_matieres', 1)
-            ->assertJsonPath('data.statistiques.capacite_classe', 4)
-            ->assertJsonPath('data.statistiques.taux_remplissage', 25.0)
+            ->assertJsonPath('data.statistiques.capacite_classe', 3)
+            ->assertJsonPath('data.statistiques.taux_remplissage', 33.33)
             ->assertJsonPath('data.statistiques.nombre_seances_semaine', null)
             ->assertJsonPath('data.evaluations_programmees', [])
             ->assertJsonPath('data.emploi_temps_semaine', []);

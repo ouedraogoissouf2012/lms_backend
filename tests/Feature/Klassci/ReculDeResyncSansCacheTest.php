@@ -20,10 +20,10 @@ use Tests\Concerns\ActsAsTenantUser;
 use Tests\TestCase;
 
 /**
- * #1912, cause secondaire — école KLASSCI, compte synchronisé il y a plus de 24 h : `klassci.sync` lit puis écrit
- * l'entrée de recul (`klassci:resync:recul:{compte}`) dans le cache. Deux requêtes simultanées du compte (le premier
- * chargement de « Classes ») la suppriment puis la réécrivent ensemble, comme la limite de débit : une erreur du
- * cache sortait alors du middleware, hors de toute garde, et rendait un 500.
+ * #1912 (relevé en cherchant le 500 du 22/12, dont la cause n'est pas établie) — école KLASSCI, compte synchronisé
+ * il y a plus de 24 h : `klassci.sync` lit puis écrit l'entrée de recul (`klassci:resync:recul:{compte}`) dans le
+ * cache, hors de toute garde (EnsureKlassciSync : la lecture avant son `try`, l'écriture dans son `catch`). Une erreur
+ * du cache (en base en production : indisponible, ou une transaction refusée) sortait du middleware et rendait un 500.
  *
  * Le recul n'est qu'un frein aux appels `auth/me` : une panne du cache ne doit jamais coûter la requête. Lecture
  * impossible : pas de re-synchronisation (la donnée reste tolérée 24 h, aucun droit n'en dépend). Écriture

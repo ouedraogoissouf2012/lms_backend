@@ -6,6 +6,8 @@ namespace App\Services\Klassci\Sync;
 
 use App\Models\User;
 use App\Services\Klassci\KlassciConfigResolver;
+use App\Support\Logging\CaughtExceptionLog;
+use Exception;
 use Illuminate\Contracts\Cache\Repository as CacheRepository;
 
 /**
@@ -23,6 +25,13 @@ use Illuminate\Contracts\Cache\Repository as CacheRepository;
  * `email` ni `klassci_enseignant_id`) : une heure de plus sur une donnée
  * tolérée à 24 h ne change aucun droit. Un succès date le compte : l'entrée
  * de recul expire seule.
+ *
+ * #1912 — le recul n'est qu'un frein : une panne du cache ne coûte jamais la
+ * requête. EnsureKlassciSync appelle la garde hors de toute protection (lecture
+ * avant son `try`, écriture dans son `catch`) : une erreur du cache, en base en
+ * production (indisponible, transaction refusée), en sortait et rendait un 500.
+ * Lecture impossible : pas de re-synchronisation. Écriture impossible : l'échec
+ * est journalisé, la requête continue.
  */
 final class TokenPresentSyncGate implements KlassciSyncGate
 {
@@ -31,6 +40,7 @@ final class TokenPresentSyncGate implements KlassciSyncGate
     public function __construct(
         private readonly CacheRepository $cache,
         private readonly KlassciConfigResolver $cibles,
+        private readonly CaughtExceptionLog $journal,
     ) {}
 
     public function shouldRefresh(User $user): bool
@@ -43,12 +53,28 @@ final class TokenPresentSyncGate implements KlassciSyncGate
 
         return is_string($token) && $token !== ''
             && $this->cibles->cibleDeSynchronisation($user) !== null
-            && ! $this->cache->has($this->cleDeRecul($user));
+            && ! $this->enRecul($user);
     }
 
     public function refreshFailed(User $user): void
     {
-        $this->cache->put($this->cleDeRecul($user), true, $this->dureeDuRecul());
+        try {
+            $this->cache->put($this->cleDeRecul($user), true, $this->dureeDuRecul());
+        } catch (Exception $e) {
+            $this->journal->warning("Recul de re-synchronisation KLASSCI non écrit pour user {$user->id}", $e);
+        }
+    }
+
+    /** Un recul illisible compte comme un recul : sans le savoir, on ne relance pas auth/me. */
+    private function enRecul(User $user): bool
+    {
+        try {
+            return $this->cache->has($this->cleDeRecul($user));
+        } catch (Exception $e) {
+            $this->journal->warning("Recul de re-synchronisation KLASSCI illisible pour user {$user->id}", $e);
+
+            return true;
+        }
     }
 
     private function cleDeRecul(User $user): string

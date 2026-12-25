@@ -8,6 +8,7 @@ use App\Enums\ClasseEtudiantStatut;
 use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\User;
+use App\Services\Catalogue\CapaciteDeClasse;
 use App\Services\Enrollment\InscriptionNonActive;
 use App\Services\Evaluation\EvaluationsDeLaPage;
 use Illuminate\Support\Facades\DB;
@@ -134,11 +135,25 @@ final class LocalClasseDetailsReader implements ClasseDetailsReader, ClasseEtudi
                     'nombre_seances_semaine' => null,
                     'nombre_evaluations_programmees' => count($evaluations),
                     'nombre_matieres' => count($programme),
-                    'capacite_classe' => null,
-                    'taux_remplissage' => null,
-                ],
+                ] + $this->remplissage($classe, count($actifs)),
             ],
         ]];
+    }
+
+    /**
+     * #1911 : la capacité réglée de la classe ({@see CapaciteDeClasse::lue()}) et son remplissage par les inscriptions
+     * actives, calculé comme la fiche KLASSCI (`ClasseDetailsQueryService`) ; `null` quand la capacité n'est pas réglée.
+     *
+     * @return array{capacite_classe: int|null, taux_remplissage: float|null}
+     */
+    private function remplissage(Classe $classe, int $actifs): array
+    {
+        $capacite = CapaciteDeClasse::lue($classe);
+
+        return [
+            'capacite_classe' => $capacite,
+            'taux_remplissage' => $capacite === null ? null : round($actifs / $capacite * 100, 2),
+        ];
     }
 
     /**

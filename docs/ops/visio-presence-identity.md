@@ -59,3 +59,5 @@ s'obtient avec lui seul, puisque toute action du LMS exige le jeton de session d
 
 Retirez `presence_identity` de `XMPP_MODULES`, puis recréez prosody. Le jeton peut garder `context.user.id` :
 sans le module, il ne sort pas de la session prosody.
+
+> Versée dans le dépôt par lms#1932 (25/12/2026) : la règle `*.md` du `.gitignore` l'avait écartée lors de #1927.

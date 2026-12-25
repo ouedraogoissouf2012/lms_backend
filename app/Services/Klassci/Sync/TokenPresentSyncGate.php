@@ -62,6 +62,8 @@ final class TokenPresentSyncGate implements KlassciSyncGate
             $this->cache->put($this->cleDeRecul($user), true, $this->dureeDuRecul());
         } catch (Exception $e) {
             $this->journal->warning("Recul de re-synchronisation KLASSCI non écrit pour user {$user->id}", $e);
+
+            throw $e; // SONDE #1912 : la panne ressort de la garde
         }
     }
 
@@ -73,7 +75,7 @@ final class TokenPresentSyncGate implements KlassciSyncGate
         } catch (Exception $e) {
             $this->journal->warning("Recul de re-synchronisation KLASSCI illisible pour user {$user->id}", $e);
 
-            return true;
+            throw $e; // SONDE #1912 : la panne ressort de la garde
         }
     }
 

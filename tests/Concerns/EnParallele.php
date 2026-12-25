@@ -45,12 +45,18 @@ trait EnParallele
         return array_map(fn (array $enfant): mixed => $this->resultatDe($enfant['pid'], $enfant['fichier']), $enfants);
     }
 
-    /** Attend, sans rien faire d'autre, que l'horloge réelle atteigne `$instant` (secondes, microtime). */
+    /**
+     * Attend que l'horloge réelle atteigne `$instant` (secondes, microtime) : sommeil jusqu'à 2 ms avant, puis attente
+     * active. Le réveil d'un `usleep` dérive de plusieurs dixièmes de milliseconde : trop pour aligner deux requêtes.
+     */
     private function attendreJusqua(float $instant): void
     {
-        $reste = $instant - microtime(true);
+        $reste = $instant - microtime(true) - 0.002;
         if ($reste > 0) {
             usleep((int) ($reste * 1_000_000));
+        }
+        while (microtime(true) < $instant) {
+            // attente active, voulue
         }
     }
 

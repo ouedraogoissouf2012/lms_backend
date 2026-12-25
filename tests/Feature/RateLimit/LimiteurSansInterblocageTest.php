@@ -24,16 +24,20 @@ use Throwable;
  * (SQLSTATE 40001, 1213), levé dans ThrottleRequests, avant tout contrôleur : 500. Au second essai, les lignes sont
  * fraîches : plus de suppression, la page se charge.
  *
- * Ce test rejoue la rafale : deux PROCESSUS, chacun sa connexion, frappent le limiteur de l'application au même
- * instant, ronde après ronde, l'horloge de l'application avançant de deux minutes à chaque ronde (les entrées de la
- * ronde précédente sont donc échues, comme après une pause). Aucune frappe ne doit lever d'erreur. Joué par la jambe
- * MySQL, parité production : c'est le moteur qui interbloque.
+ * Ce test rejoue la rafale : quatre PROCESSUS, chacun sa connexion, frappent le limiteur de l'application au même
+ * instant (un premier chargement lance plusieurs lectures à la fois), ronde après ronde, l'horloge de l'application
+ * avançant de deux minutes à chaque ronde (les entrées de la ronde précédente sont donc échues, comme après une
+ * pause). Aucune frappe ne doit lever d'erreur. Joué par la jambe MySQL, parité production : c'est le moteur qui
+ * interbloque. L'interblocage demande que les écritures se croisent à la microseconde : les départs sont alignés par
+ * attente active, et les rondes sont nombreuses.
  */
 final class LimiteurSansInterblocageTest extends TestCase
 {
     use EnParallele;
 
-    private const RONDES = 150;
+    private const RONDES = 400;
+
+    private const PROCESSUS = 4;
 
     /** Secondes réelles entre deux rondes : chaque processus attend le même top. */
     private const PAS = 0.03;
@@ -49,7 +53,7 @@ final class LimiteurSansInterblocageTest extends TestCase
         $origine = Carbon::now();
         $depart = microtime(true) + 1.0;
 
-        $erreurs = $this->enParallele(2, function () use ($limiteur, $cle, $origine, $depart): array {
+        $erreurs = $this->enParallele(self::PROCESSUS, function () use ($limiteur, $cle, $origine, $depart): array {
             $erreurs = [];
             for ($ronde = 0; $ronde < self::RONDES; $ronde++) {
                 Carbon::setTestNow($origine->copy()->addMinutes(2 * $ronde));
@@ -66,7 +70,7 @@ final class LimiteurSansInterblocageTest extends TestCase
 
         $this->nettoyer($cle);
         $toutes = array_merge(...$erreurs);
-        self::assertSame([], $toutes, count($toutes).' frappe(s) en erreur sur '.(2 * self::RONDES).', dont : '.($toutes[0] ?? ''));
+        self::assertSame([], $toutes, count($toutes).' frappe(s) en erreur sur '.(self::PROCESSUS * self::RONDES).', dont : '.($toutes[0] ?? ''));
     }
 
     /** Les entrées écrites par les processus sont validées hors de toute transaction de test : on les retire. */

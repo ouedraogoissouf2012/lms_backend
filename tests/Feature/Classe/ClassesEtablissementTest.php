@@ -86,6 +86,9 @@ final class ClassesEtablissementTest extends TestCase
         // Créées dans le DÉSORDRE : le tri par libellé doit être éprouvé.
         $sixieme = $this->classe($ecole, '6e A');
         $cinquieme = $this->classe($ecole, '5e B');
+        // #1911 : la capacité réglée est rendue ; 0 veut dire « non réglée », rendue `null`.
+        $sixieme->forceFill(['effectif' => 30])->save();
+        $cinquieme->forceFill(['effectif' => 0])->save();
         $this->programme($sixieme, $this->matiere($ecole, 'Maths'), $this->membre($ecole, 'enseignant'));
         $this->programme($sixieme, $this->matiere($ecole, 'Français'), null);
         $this->inscrire($this->membre($ecole, 'etudiant'), $sixieme, 'actif');
@@ -96,26 +99,34 @@ final class ClassesEtablissementTest extends TestCase
 
         $reponse->assertJsonPath('success', true);
         self::assertSame([
-            $this->ligne($cinquieme, '5e B', null, 0, 0),
-            $this->ligne($sixieme, '6e A', null, 2, 2),
+            $this->ligne($cinquieme, '5e B', true, null, 0, 0),
+            $this->ligne($sixieme, '6e A', true, 30, 2, 2),
         ], $reponse->json('data'));
     }
 
-    /** @return iterable<string, array{0: TrainingSessionStatus|null, 1: string, 2: bool|null}> */
+    /** @return iterable<string, array{0: TrainingSessionStatus|null, 1: string}> */
     public static function periodes(): iterable
     {
-        yield 'publiée, en cours' => [TrainingSessionStatus::Publiee, 'en_cours', true];
-        yield 'publiée, inscriptions ouvertes' => [TrainingSessionStatus::Publiee, 'inscriptions_ouvertes', true];
-        // Pas terminée : active (D124).
-        yield 'publiée, à venir' => [TrainingSessionStatus::Publiee, 'a_venir', true];
-        yield 'publiée, terminée' => [TrainingSessionStatus::Publiee, 'terminee', false];
-        yield 'brouillon, en cours' => [TrainingSessionStatus::Brouillon, 'en_cours', false];
-        yield 'annulée, en cours' => [TrainingSessionStatus::Annulee, 'en_cours', false];
-        yield 'sans Période' => [null, 'en_cours', null];
+        yield 'publiée, en cours' => [TrainingSessionStatus::Publiee, 'en_cours'];
+        yield 'publiée, inscriptions ouvertes' => [TrainingSessionStatus::Publiee, 'inscriptions_ouvertes'];
+        yield 'publiée, à venir' => [TrainingSessionStatus::Publiee, 'a_venir'];
+        yield 'publiée, terminée' => [TrainingSessionStatus::Publiee, 'terminee'];
+        yield 'brouillon, en cours' => [TrainingSessionStatus::Brouillon, 'en_cours'];
+        yield 'annulée, en cours' => [TrainingSessionStatus::Annulee, 'en_cours'];
+        yield 'sans Période' => [null, 'en_cours'];
     }
 
+    /**
+     * #1911 — REMPLACE `test_is_active_suit_la_periode_de_la_classe` (#1021, 266f93b0), où `is_active` lisait la
+     * Période de la classe (publiée et pas terminée) et rendait `null` sans elle. La recette du 22/12 (CL07, CL08,
+     * CL13, CL04) exige une classe visible SANS période, au même statut dans la liste et dans la fiche ; décision du
+     * 25/12 : https://github.com/ouedraogoissouf2012/lms_backend/issues/1911#issuecomment-8075516089
+     *
+     * Une classe d'une école autonome est active tant qu'elle n'est pas archivée (`archivee_le` nul), quelle que soit
+     * sa Période, et même sans elle. La Période reste rendue à part (`periode`).
+     */
     #[DataProvider('periodes')]
-    public function test_is_active_suit_la_periode_de_la_classe(?TrainingSessionStatus $statut, string $phase, ?bool $attendu): void
+    public function test_is_active_dit_l_archive_de_la_classe_et_non_sa_periode(?TrainingSessionStatus $statut, string $phase): void
     {
         Carbon::setTestNow('2026-11-09');
         $ecole = $this->ecole();
@@ -123,11 +134,13 @@ final class ClassesEtablissementTest extends TestCase
         if ($statut !== null) {
             $classe->forceFill(['training_session_id' => $this->periode($ecole, $statut, $phase)->id])->save();
         }
+        $coordinateur = $this->membre($ecole, 'coordinateur');
 
-        $this->asTenant($this->membre($ecole, 'coordinateur'))
-            ->getJson(self::LISTE)
-            ->assertOk()
-            ->assertJsonPath('data.0.is_active', $attendu);
+        $this->asTenant($coordinateur)->getJson(self::LISTE)->assertOk()->assertJsonPath('data.0.is_active', true);
+
+        $classe->forceFill(['archivee_le' => now()])->save();
+
+        $this->asTenant($coordinateur)->getJson(self::LISTE)->assertOk()->assertJsonPath('data.0.is_active', false);
     }
 
     public function test_un_enseignant_ne_lit_que_ses_classes(): void
@@ -173,7 +186,7 @@ final class ClassesEtablissementTest extends TestCase
         self::assertSame([$active->id], array_column($lignes, 'id'));
         self::assertSame(2, $lignes[0]['places_occupees']);
         foreach ($lignes as $ligne) {
-            self::assertSame(array_keys($this->ligne($active, '', null, 0, 0)), array_keys($ligne), 'clé non décrite');
+            self::assertSame(array_keys($this->ligne($active, '', true, null, 0, 0)), array_keys($ligne), 'clé non décrite');
         }
         self::assertStringNotContainsString('etudiants', (string) $reponse->getContent());
     }
@@ -210,9 +223,10 @@ final class ClassesEtablissementTest extends TestCase
         $ecole = $this->ecole();
         $autre = $this->ecole();
         $classe = $this->classe($ecole, '6e A');
+        $classe->forceFill(['effectif' => 0])->save();
         $this->classe($autre, 'Classe voisine');
         // Une Période d'une AUTRE école, publiée et en cours : lue sans borne,
-        // elle rendrait la classe active.
+        // elle serait rendue comme la Période de la classe.
         Carbon::setTestNow('2026-11-09');
         $classe->forceFill(['training_session_id' => $this->periode($autre, TrainingSessionStatus::Publiee, 'en_cours')->id])->save();
         $this->inscrire($this->membre($autre, 'etudiant'), $classe, 'actif');
@@ -228,7 +242,7 @@ final class ClassesEtablissementTest extends TestCase
 
         $reponse = app(LocalInstitutionClassesReader::class)->list($coordinateur, []);
 
-        self::assertSame([$this->ligne($classe, '6e A', null, 0, 0)], $reponse['data']);
+        self::assertSame([$this->ligne($classe, '6e A', true, null, 0, 0)], $reponse['data']);
     }
 
     public function test_un_compte_sans_etablissement_ne_lit_aucune_classe(): void
@@ -242,7 +256,11 @@ final class ClassesEtablissementTest extends TestCase
         self::assertSame(['success' => true, 'data' => []], app(LocalInstitutionClassesReader::class)->list($sansEcole, []));
     }
 
-    public function test_une_periode_supprimee_rend_l_etat_inconnu(): void
+    /**
+     * #1911 — une Période supprimée ne rend plus la classe « inconnue » : la classe reste active (pas archivée), et sa
+     * Période n'est plus rendue. Avant (#1021), `is_active` valait `null`.
+     */
+    public function test_une_periode_supprimee_laisse_la_classe_active_sans_periode(): void
     {
         Carbon::setTestNow('2026-11-09');
         $ecole = $this->ecole();
@@ -253,7 +271,8 @@ final class ClassesEtablissementTest extends TestCase
         $this->asTenant($this->membre($ecole, 'coordinateur'))
             ->getJson(self::LISTE)
             ->assertOk()
-            ->assertJsonPath('data.0.is_active', null);
+            ->assertJsonPath('data.0.is_active', true)
+            ->assertJsonPath('data.0.periode', null);
     }
 
     // ───────────────────────── école créée depuis KLASSCI
@@ -268,6 +287,29 @@ final class ClassesEtablissementTest extends TestCase
 
         $this->asTenant($this->membre($ecole, 'coordinateur'))
             ->getJson(self::LISTE.'?filiere_id=3')
+            ->assertOk()
+            ->assertExactJson($rendu);
+    }
+
+    /**
+     * #1911 — la règle du statut et de la capacité ne vaut que pour l'école autonome. L'école KLASSCI garde sa
+     * source (RosterAuthorityFactory) : son `is_active` et sa capacité sont ceux de KLASSCI, relayés tels quels, même
+     * quand une classe locale de même id serait archivée ou dotée d'une autre capacité.
+     */
+    public function test_l_ecole_klassci_garde_le_statut_et_la_capacite_que_rend_klassci(): void
+    {
+        $ecole = $this->ecole(InstitutionMode::Klassci);
+        $this->classe($ecole, 'B2 COM')->forceFill(['archivee_le' => now(), 'effectif' => 99])->save();
+        $rendu = ['success' => true, 'data' => [
+            ['id' => 12, 'name' => 'B2 COM', 'is_active' => false, 'places_occupees' => 18, 'places_totales' => 30],
+            ['id' => 13, 'name' => 'B3 COM', 'is_active' => true, 'places_occupees' => 4, 'places_totales' => null],
+        ]];
+        $this->mock(KlassciProxyService::class, function (MockInterface $mock) use ($rendu): void {
+            $mock->shouldReceive('getClasses')->once()->andReturn($rendu);
+        });
+
+        $this->asTenant($this->membre($ecole, 'coordinateur'))
+            ->getJson(self::LISTE)
             ->assertOk()
             ->assertExactJson($rendu);
     }
@@ -406,7 +448,7 @@ final class ClassesEtablissementTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function ligne(Classe $classe, string $libelle, ?bool $active, int $occupees, int $matieres): array
+    private function ligne(Classe $classe, string $libelle, bool $active, ?int $capacite, int $occupees, int $matieres): array
     {
         return [
             'id' => $classe->id,
@@ -418,7 +460,7 @@ final class ClassesEtablissementTest extends TestCase
             'is_active' => $active,
             'periode' => null,
             'places_occupees' => $occupees,
-            'places_totales' => null,
+            'places_totales' => $capacite,
             'nb_matieres' => $matieres,
         ];
     }

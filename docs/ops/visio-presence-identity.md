@@ -35,17 +35,37 @@ rendu par `POST /api/lms/seances/{id}/join`. `context.user` ne doit contenir **a
 
 ## Le réglage (exploitation, sur le serveur visio)
 
-Image docker-jitsi-meet : la variable `XMPP_MODULES` ajoute des modules au `modules_enabled` du `VirtualHost`
-principal, celui où le jeton est vérifié et où `session.jitsi_meet_context_user` est posé. Source :
-docker-jitsi-meet `prosody/rootfs/defaults/conf.d/jitsi-meet.cfg.lua` (`XMPP_MODULES`, commit `d6f8f66735`).
-Les tests de jitsi-meet chargent le module au même endroit (`tests/prosody/docker/cfg/virtualhosts.cfg.lua`,
-`VirtualHost "hs256.localhost"`).
+> Appliqué sur notre serveur le 25/12/2026 à 17:00Z (lms#1935). Image prosody `stable-11146-2`.
 
-1. Dans le `.env` de docker-jitsi-meet, ajoutez `presence_identity` à `XMPP_MODULES`, en gardant les modules
-   déjà listés. Par exemple : `XMPP_MODULES=presence_identity` s'il n'y en a aucun.
-2. Recréez le conteneur prosody : `docker compose up -d --force-recreate prosody`.
-3. Contrôle, en lecture seule : dans une salle de test, `getRoomsInfo()` (IFrame API) rend, pour chaque
-   participant, un `id` égal à l'id du compte LMS. Il ne rend aucun e-mail.
+Image docker-jitsi-meet : la variable d'environnement `XMPP_MODULES` ajoute des modules au `modules_enabled` du
+`VirtualHost` principal, celui où le jeton est vérifié et où `session.jitsi_meet_context_user` est posé. Source :
+docker-jitsi-meet `prosody/rootfs/defaults/conf.d/jitsi-meet.cfg.lua`, lignes 194 à 196 au tag `stable-11146-2`
+(le même gabarit l'ajoute au `VirtualHost` des invités, lignes 245 à 247, quand il existe ; sans jeton, le module
+n'y écrit rien). Les tests de jitsi-meet chargent le module au même endroit
+(`tests/prosody/docker/cfg/virtualhosts.cfg.lua`, `VirtualHost "hs256.localhost"`).
+
+Sur notre serveur, les variables de prosody sont écrites **dans le compose Dokploy**, pas dans un `.env`. Le
+conteneur régénère sa configuration à chaque démarrage, à partir de ces variables, dans
+`/run/prosody/config/conf.d/jitsi-meet.cfg.lua` (script `prosody/rootfs/etc/s6-overlay/scripts/config`, ligne
+59). Modifier ce fichier à la main ne servirait à rien : il est réécrit au démarrage suivant.
+
+1. Dans Dokploy, ouvrez le compose `lms-visiobase-znf6fe`.
+2. Sous le service `prosody`, rubrique `environment`, ajoutez la ligne `- XMPP_MODULES=presence_identity`. Si
+   `XMPP_MODULES` existe déjà, ajoutez `presence_identity` à sa liste, séparé par une virgule, en gardant les
+   modules déjà listés.
+3. Enregistrez, puis cliquez sur **Deploy**. Le redéploiement coupe la visio pendant **environ une minute** :
+   choisissez un moment sans séance en cours.
+4. Contrôle du chargement, en lecture seule, dans le conteneur prosody (terminal du service dans Dokploy) :
+   `grep -n presence_identity /run/prosody/config/conf.d/jitsi-meet.cfg.lua` doit afficher le module dans le
+   `modules_enabled` du `VirtualHost` principal. Le système de fichiers du conteneur est en lecture seule et
+   `/config` y est vide : c'est bien `/run/prosody/config` qu'il faut lire.
+5. Contrôle de bout en bout, en lecture seule : dans une salle de test à deux comptes, `getRoomsInfo()` (IFrame
+   API) rend, pour le participant **distant**, un `userContext.id` égal à l'id du compte LMS, en chaîne.
+   `participants[].id` reste l'identifiant Jitsi du participant, pas celui du compte. Aucun `userContext` ne
+   porte d'e-mail. Le participant local ne prouve rien : son `userContext` vient de son propre jeton, avec ou
+   sans le module. Source : jitsi-meet `react/features/breakout-rooms/functions.ts` (`getRoomsInfo`) et
+   `react/features/base/conference/functions.ts` (`userContext: user.getIdentity()?.user`), tag
+   `stable/jitsi-meet_11146`.
 
 Le LMS n'écrit jamais sur le serveur visio. Ce réglage appartient à l'exploitation.
 
@@ -57,7 +77,9 @@ s'obtient avec lui seul, puisque toute action du LMS exige le jeton de session d
 
 ## Revenir en arrière
 
-Retirez `presence_identity` de `XMPP_MODULES`, puis recréez prosody. Le jeton peut garder `context.user.id` :
-sans le module, il ne sort pas de la session prosody.
+Dans le compose Dokploy `lms-visiobase-znf6fe`, retirez `presence_identity` de `XMPP_MODULES` (ou la ligne
+entière s'il était seul), puis **Deploy**, avec la même coupure d'environ une minute. Le contrôle de l'étape 4
+ne doit plus trouver le module. Le jeton peut garder `context.user.id` : sans le module, il ne sort pas de la
+session prosody.
 
 > Versée dans le dépôt par lms#1932 (25/12/2026) : la règle `*.md` du `.gitignore` l'avait écartée lors de #1927.

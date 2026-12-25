@@ -449,7 +449,9 @@ jobs:
           tools: composer:v2
           # pdo_mysql n'est pas garanti par le jeu d'extensions par défaut de setup-php ;
           # config/database.php:61 le teste d'ailleurs déjà via extension_loaded().
-          extensions: ":imagick, redis, pdo_mysql"
+          # #1912 : pcntl et posix, nommés plutôt que supposés — les tests de concurrence jouent DEUX
+          # processus (tests/Concerns/EnParallele.php), et échouent sans eux au lieu de sauter.
+          extensions: ":imagick, redis, pdo_mysql, pcntl, posix"
 
       - name: Install dependencies (including dev)
         run: composer install --no-interaction --no-progress --prefer-dist --no-scripts

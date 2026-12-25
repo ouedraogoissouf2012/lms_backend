@@ -88,6 +88,7 @@ valeurs se posent dans Dokploy ; **aucune n'est dans le dépôt**.
 | `ACTIVATION_VALIDITE_JOURS` | `7` (défaut) | Durée d'un lien d'activation remis hors bande (#803) |
 | `ACTIVATION_REINITIALISATION_MINUTES` | `60` (défaut) | Durée d'un lien de réinitialisation |
 | `ACTIVATION_REINITIALISATION_INTERVALLE_MINUTES` | `2` (défaut) | Délai minimal entre deux liens pour un même compte |
+| `RAPPELS_DESABONNEMENT_JOURS` | `60` (défaut) | Validité du lien signé qui coupe les rappels de séance d'un compte sans connexion (lms#1936) |
 
 **Le canal ne s'ouvre que s'il est complet** (`App\Services\Mail\CanalDeCourriel`) : un mailer
 autre que `log` ou `array`, un expéditeur autre que `hello@example.com`, l'hôte et

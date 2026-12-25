@@ -62,6 +62,9 @@ final class LimitesNommees
         'demandes-inscription' => [5, 'ip'],
         // #1705 : un export porte toutes les données d'une personne ; une rafale est suspecte.
         'export-donnees' => [10, 'compte'],
+        // lms#1936 : le lien signé qui coupe les rappels de séance, sans connexion. Un clic par courriel suffit ;
+        // une rafale est un essai de signatures.
+        'desabonnement-rappels' => [10, 'ip'],
     ];
 
     public static function enregistrer(): void

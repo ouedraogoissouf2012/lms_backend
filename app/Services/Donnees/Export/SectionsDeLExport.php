@@ -14,7 +14,8 @@ use Illuminate\Database\ConnectionInterface;
  * - les secrets (mot de passe, jetons) et les identifiants techniques de synchronisation ;
  * - le contenu des fichiers : leurs métadonnées y sont, le fichier se télécharge par sa route ;
  * - le journal d'audit : il relève de la sécurité et se lit, sur demande, auprès de l'administration ;
- * - les séances masquées (`seance_user_hidden`), une préférence d'affichage.
+ * - les séances masquées (`seance_user_hidden`), une préférence d'affichage ;
+ * - les préférences de notification (`preferences_de_notification`, lms#1936), un réglage de l'envoi.
  */
 final class SectionsDeLExport
 {

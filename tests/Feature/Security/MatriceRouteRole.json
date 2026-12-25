@@ -193,6 +193,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "DELETE api/rappels/desabonnement/{compte}": "*",
     "DELETE api/training-sessions/{trainingSession}": [
         "coordinateur",
         "coordinator",
@@ -411,6 +412,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "DELETE api/v1/rappels/desabonnement/{compte}": "*",
     "DELETE api/v1/training-sessions/{trainingSession}": [
         "coordinateur",
         "coordinator",
@@ -861,6 +863,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/notifications/mes-preferences": "*",
     "GET api/lms/notifications/preferences/{userId}": "*",
     "GET api/lms/presences": [
         "coordinateur",
@@ -1502,6 +1505,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/notifications/mes-preferences": "*",
     "GET api/v1/lms/notifications/preferences/{userId}": "*",
     "GET api/v1/lms/presences": [
         "coordinateur",
@@ -2632,6 +2636,7 @@
         "supradmin"
     ],
     "POST api/quizzes/{quiz}/start": "*",
+    "POST api/rappels/desabonnement/{compte}": "*",
     "POST api/school-requests": "*",
     "POST api/search/history": "*",
     "POST api/training-sessions": [
@@ -3422,6 +3427,7 @@
         "supradmin"
     ],
     "POST api/v1/quizzes/{quiz}/start": "*",
+    "POST api/v1/rappels/desabonnement/{compte}": "*",
     "POST api/v1/school-requests": "*",
     "POST api/v1/search/history": "*",
     "POST api/v1/training-sessions": [
@@ -3669,6 +3675,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/lms/notifications/mes-preferences": "*",
     "PUT api/lms/seances/{seanceId}/appel": [
         "enseignant",
         "teacher",
@@ -3926,6 +3933,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/v1/lms/notifications/mes-preferences": "*",
     "PUT api/v1/lms/seances/{seanceId}/appel": [
         "enseignant",
         "teacher",

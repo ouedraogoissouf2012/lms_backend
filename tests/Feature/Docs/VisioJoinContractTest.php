@@ -41,7 +41,7 @@ final class VisioJoinContractTest extends TestCase
 
     private const CHEMIN = '/lms/seances/{seanceId}/join';
 
-    private const CLES_DATA = ['visio_room_id', 'participants_count', 'visio_token', 'visio_token_available', 'can_manage_recording'];
+    private const CLES_DATA = ['visio_room_id', 'participants_count', 'visio_token', 'visio_token_available', 'can_manage_recording', 'is_moderator'];
 
     protected function setUp(): void
     {
@@ -53,18 +53,19 @@ final class VisioJoinContractTest extends TestCase
         Config::set('services.visio.jitsi.domain', 'visio.test');
     }
 
-    /** @return iterable<string, array{0: string, 1: bool}> */
+    /** @return iterable<string, array{0: string, 1: bool, 2: bool}> */
     public static function entrants(): iterable
     {
-        yield 'élève inscrit' => ['eleve', false];
-        yield 'enseignant de la séance' => ['enseignant', true];
+        yield 'élève inscrit' => ['eleve', false, false];
+        yield 'enseignant de la séance' => ['enseignant', true, true];
         // #1918 : la gestion modère la salle, mais seul l'enseignant de la séance lance l'enregistrement.
-        yield 'coordinateur, en observateur' => ['coordinateur', false];
-        yield 'admin' => ['admin', false];
+        yield 'coordinateur, en observateur' => ['coordinateur', false, true];
+        yield 'admin' => ['admin', false, true];
     }
 
+    /** front#903 : le statut de modérateur est rendu à part, distinct du droit d'enregistrer. */
     #[DataProvider('entrants')]
-    public function test_200_l_entree_rend_la_cle_du_salon(string $entrant, bool $gereLEnregistrement): void
+    public function test_200_l_entree_rend_la_cle_du_salon(string $entrant, bool $gereLEnregistrement, bool $modere): void
     {
         $ecole = $this->ecole(false);
         $seance = $this->visio($ecole);
@@ -80,7 +81,8 @@ final class VisioJoinContractTest extends TestCase
         $this->assertOpenApiSchemaRefuseSans($reponse, self::CHEMIN, 'post', 'data');
         $reponse->assertJsonStructure(['data' => self::CLES_DATA])
             ->assertJsonPath('data.visio_token_available', true)
-            ->assertJsonPath('data.can_manage_recording', $gereLEnregistrement);
+            ->assertJsonPath('data.can_manage_recording', $gereLEnregistrement)
+            ->assertJsonPath('data.is_moderator', $modere);
         self::assertIsString($reponse->json('data.visio_token'));
     }
 
@@ -103,7 +105,7 @@ final class VisioJoinContractTest extends TestCase
         yield 'séance sans salon' => [true, false];
     }
 
-    /** La présence est enregistrée, la clé est nulle et le client en est averti. */
+    /** La présence est enregistrée, la clé est nulle et le client en est averti ; le statut de modérateur reste dit. */
     #[DataProvider('sansCle')]
     public function test_200_sans_cle(bool $jitsiConfigure, bool $avecSalon): void
     {
@@ -116,7 +118,8 @@ final class VisioJoinContractTest extends TestCase
         $reponse = $this->entrer($this->compte($ecole, 'coordinateur'), $seance->id)->assertOk();
 
         $this->assertMatchesOpenApiResponse($reponse, self::CHEMIN, 'post');
-        $reponse->assertJsonPath('data.visio_token', null)->assertJsonPath('data.visio_token_available', false);
+        $reponse->assertJsonPath('data.visio_token', null)->assertJsonPath('data.visio_token_available', false)
+            ->assertJsonPath('data.is_moderator', true);
     }
 
     /** Séance sans identifiant KLASSCI (état fabriqué) : l'enseignant auteur entre. */

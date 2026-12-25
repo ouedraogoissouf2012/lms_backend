@@ -6482,6 +6482,31 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ReglagesDeLaPresence'
+    PreferencesDeNotification:
+      type: object
+      additionalProperties: false
+      description: "Les rappels de seance par courriel d un compte (front#914, lms#1936)."
+      required:
+        - rappels_de_seance
+      properties:
+        rappels_de_seance:
+          type: boolean
+          description: "Vrai : le compte recoit les rappels avant ses seances. Vrai tant qu aucune decision n est prise."
+    PreferencesDeNotificationReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PreferencesDeNotification'
     RaisonDeDecrochage:
       type: object
       additionalProperties: false
@@ -16429,6 +16454,176 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/notifications/mes-preferences:
+    get:
+      tags:
+        - Notifications
+      operationId: getMesPreferencesDeNotification
+      summary: "Mes rappels de seance sont-ils actifs (front#914, lms#1936) ?"
+      description: |
+        La preference de L APPELANT, enregistree sur le serveur (avant, les Parametres la gardaient dans le seul
+        navigateur). Sans decision prise, les rappels sont actifs. Aucun identifiant de compte : on ne lit pas celle
+        d un autre. Tout compte d une ecole, dans les deux volets ; un compte sans ecole est refuse (403
+        `no_institution`).
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "La preference en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDeNotificationReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Compte sans etablissement (`reason: no_institution`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Notifications
+      operationId: putMesPreferencesDeNotification
+      summary: "Couper ou reactiver mes rappels de seance (front#914, lms#1936)"
+      description: |
+        Enregistre la preference de L APPELANT : une ligne au plus par compte, qui porte son etablissement. Le meme
+        reglage que le lien de desabonnement du courriel (`/rappels/desabonnement/{compte}`).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesDeNotification'
+      responses:
+        '200':
+          description: "La preference enregistree, relue."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDeNotificationReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Compte sans etablissement (`reason: no_institution`). Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "`rappels_de_seance` absent ou non booleen (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rappels/desabonnement/{compte}:
+    parameters:
+      - name: compte
+        in: path
+        required: true
+        description: "Le compte dont le lien coupe les rappels de seance."
+        schema:
+          type: integer
+      - name: expires
+        in: query
+        required: true
+        description: "L echeance du lien (horodatage Unix), couverte par la signature."
+        schema:
+          type: integer
+      - name: signature
+        in: query
+        required: true
+        description: "La signature du lien, relative au chemin (`LienDeDesabonnement`)."
+        schema:
+          type: string
+    post:
+      tags:
+        - Notifications
+      operationId: couperLesRappelsParLien
+      summary: "Couper les rappels de seance d un compte, sans connexion (lms#1936, decision P9)"
+      description: |
+        Route ANONYME par nature : la signature EST l autorisation, et elle ne permet qu une chose, sur un seul
+        compte. C est l adresse de l en-tete `List-Unsubscribe` : la messagerie y poste d elle-meme
+        (`List-Unsubscribe-Post: List-Unsubscribe=One-Click`, RFC 8058), et le corps est ignore. La page du front
+        y poste au CLIC de la personne. Aucun GET : un antivirus qui suit le lien ne coupe rien (405).
+
+        Debit limite a 10 requetes par minute et par IP (seau `desabonnement-rappels`), compte AVANT la signature.
+      security: []
+      responses:
+        '200':
+          description: "Les rappels de seance du compte sont coupes."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDeNotificationReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Signature absente, alteree, posee sur un autre compte, ou expiree. Aussi, etablissement desactive (en-tete `X-Institution`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n existe plus (supprime), ou n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+        - Notifications
+      operationId: reactiverLesRappelsParLien
+      summary: "Reactiver les rappels de seance d un compte, par le meme lien (lms#1936)"
+      description: |
+        Le bouton « Reactiver les rappels » de la page du front, avec la meme signature. Meme porte, meme debit.
+      security: []
+      responses:
+        '200':
+          description: "Les rappels de seance du compte sont actifs."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesDeNotificationReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '403':
+          description: "Signature absente, alteree, posee sur un autre compte, ou expiree."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n existe plus (supprime), ou n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /banque/categories:
     get:

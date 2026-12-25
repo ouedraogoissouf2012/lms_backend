@@ -30,7 +30,7 @@ Route::middleware('auth:sanctum')->prefix('lms')->group(function (): void {
         ->name('lms.notifications.mes-preferences.update');
 });
 
-Route::middleware(['throttle:desabonnement-rappels', 'signed:relative'])->group(function (): void {
+Route::middleware(['throttle:desabonnement-rappels'])->group(function (): void {
     Route::post('/rappels/desabonnement/{compte}', [DesabonnementDesRappelsController::class, 'couper'])
         ->whereNumber('compte')
         ->name(LienDeDesabonnement::ROUTE);

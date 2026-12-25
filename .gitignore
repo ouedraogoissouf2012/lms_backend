@@ -46,6 +46,7 @@ database/*.backup-*.sqlite
 !CRITICAL-05_TIER1_COMPLETION.md
 !docs/*.md
 !docs/adr/*.md
+!docs/ops/*.md
 !docs/openapi*.yaml
 !.claude/agents/**/*.md
 !.claude/system-prompts/**/*.md

@@ -9,6 +9,7 @@ use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\TrainingSession;
 use App\Models\User;
+use App\Services\Catalogue\CapaciteDeClasse;
 
 /**
  * Les classes de l'établissement, lues dans les tables LOCALES, pour une école
@@ -31,11 +32,12 @@ use App\Models\User;
  *   `niveau_locale_id`), `{id, nom, code}` ou `null`. Les `filiere_id` et
  *   `niveau_id` KLASSCI d'une école basculée ne sont pas relus : ils parlent
  *   l'espace de KLASSCI.
- * - `is_active` : la Période de la classe, publiée et pas terminée
- *   ({@see TrainingSession::estActive()}, D124) ; `null` sans Période, ou quand
- *   la Période est supprimée.
+ * - `is_active` : la classe n'est pas archivée (`archivee_le` nul), avec ou sans
+ *   Période (#1911, recette du 22/12 ; il lisait la Période depuis #1021). La
+ *   Période est rendue à part, dans `periode`.
  * - `places_occupees` : les inscriptions ACTIVES (D57) d'élèves de
- *   l'établissement. `places_totales` : `null`, aucune capacité n'est tenue.
+ *   l'établissement. `places_totales` : la capacité réglée de la classe
+ *   ({@see CapaciteDeClasse::lue()}), `null` quand elle n'est pas réglée (#1911).
  * - `nb_matieres` : le programme, en matières de l'établissement.
  *
  * Les filtres `filiere_id`, `niveau_id` et `annee_id` ne sont pas appliqués par
@@ -83,9 +85,9 @@ final class LocalInstitutionClassesReader implements InstitutionClassesReader
 
     /**
      * La période (#1785) se lit sur la relation déjà chargée, bornée à l'école : aucune requête par classe ; sans
-     * période, ou période supprimée ou d'une autre école, `null` (comme `is_active`).
+     * période, ou période supprimée ou d'une autre école, `null`. Le statut ne la lit plus (#1911).
      *
-     * @return array{id: int, name: string, libelle: string, code: string|null, filiere: array{id: int, nom: string, code: string|null}|null, niveau: array{id: int, nom: string, code: string|null}|null, is_active: bool|null, periode: array{id: int, libelle: string|null}|null, places_occupees: int, places_totales: null, nb_matieres: int}
+     * @return array{id: int, name: string, libelle: string, code: string|null, filiere: array{id: int, nom: string, code: string|null}|null, niveau: array{id: int, nom: string, code: string|null}|null, is_active: bool, periode: array{id: int, libelle: string|null}|null, places_occupees: int, places_totales: int|null, nb_matieres: int}
      */
     private function ligne(Classe $classe): array
     {
@@ -100,10 +102,10 @@ final class LocalInstitutionClassesReader implements InstitutionClassesReader
             // #1648 B : la filière et le niveau LOCAUX, dans la forme du volet KLASSCI ; `null` sans rattachement.
             'filiere' => ElementDeStructureEnVue::resume($classe->filiereLocale),
             'niveau' => ElementDeStructureEnVue::resume($classe->niveauLocale),
-            'is_active' => $periode instanceof TrainingSession ? $periode->estActive() : null,
+            'is_active' => $classe->archivee_le === null,
             'periode' => $periode instanceof TrainingSession ? ['id' => $periode->id, 'libelle' => $periode->libelle] : null,
             'places_occupees' => is_numeric($compte['places_occupees'] ?? null) ? (int) $compte['places_occupees'] : 0,
-            'places_totales' => null,
+            'places_totales' => CapaciteDeClasse::lue($classe),
             'nb_matieres' => is_numeric($compte['nb_matieres'] ?? null) ? (int) $compte['nb_matieres'] : 0,
         ];
     }

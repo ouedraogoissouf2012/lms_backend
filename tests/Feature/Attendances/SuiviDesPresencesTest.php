@@ -7,10 +7,13 @@ namespace Tests\Feature\Attendances;
 use App\Enums\AttendanceMark;
 use App\Enums\AttendanceOrigin;
 use App\Enums\InstitutionMode;
+use App\Enums\TrainingSessionStatus;
 use App\Models\Classe;
 use App\Models\ESBTPAttendance;
 use App\Models\Institution;
+use App\Models\Program;
 use App\Models\Seance;
+use App\Models\TrainingSession;
 use App\Models\User;
 use App\Services\Attendances\PresenceRetenue;
 use App\Services\Attendances\Suivi\FiltresDePresences;
@@ -107,6 +110,27 @@ final class SuiviDesPresencesTest extends TestCase
 
         $awa = $this->lire('/api/lms/presences?du=2026-12-02&au=2026-12-31&eleve_id='.$this->eleves['awa']->id)['presences'];
         self::assertSame([['s2', 'awa', 'late'], ['s3', 'awa', 'present']], $this->paires($awa));
+    }
+
+    /**
+     * #1911, l'historique : des classes déjà liées à une Période (ici close) gardent leurs présences lisibles, à
+     * l'identique. La règle du statut (l'archive de la classe, plus sa Période) ne touche aucune donnée.
+     */
+    public function test_des_classes_liees_a_une_periode_close_gardent_leurs_presences_lisibles(): void
+    {
+        $chemin = '/api/lms/presences?du=2026-12-01&au=2026-12-31';
+        $avant = $this->paires($this->lire($chemin)['presences']);
+        $periode = TrainingSession::factory()->create([
+            'institution_id' => $this->ecole->id,
+            'program_id' => Program::factory()->create(['institution_id' => $this->ecole->id])->id,
+            'status' => TrainingSessionStatus::Cloturee,
+        ]);
+        foreach ($this->classes as $classe) {
+            $classe->forceFill(['training_session_id' => $periode->id])->save();
+        }
+
+        self::assertCount(7, $avant);
+        self::assertSame($avant, $this->paires($this->lire($chemin)['presences']));
     }
 
     public function test_la_synthese_par_eleve_par_classe_et_sous_le_seuil(): void

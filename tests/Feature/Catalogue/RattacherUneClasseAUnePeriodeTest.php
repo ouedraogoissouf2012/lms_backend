@@ -20,7 +20,7 @@ use Tests\TestCase;
  * #1208, point 1 — rattacher une classe à une Période de formation.
  *
  * `classes.training_session_id` n'avait aucun écrivain : les règles qui le lisent (une
- * Période close ferme les codes, `is_active` d'une classe) ne s'appliquaient jamais.
+ * Période close ferme les codes ; jusqu'à #1911, `is_active` d'une classe) ne s'appliquaient jamais.
  * Deux écrivains désormais : la création d'une classe, et le geste nommé
  * `PUT /classes/{classe}/periode`.
  *
@@ -45,19 +45,24 @@ final class RattacherUneClasseAUnePeriodeTest extends TestCase
         self::assertSame($periode->id, $this->periodeEnBase($classe));
     }
 
-    /** L'effet réel : `is_active` de la classe suit sa Période, au lieu de rester nul. */
-    public function test_rattachee_a_une_periode_publiee_la_classe_devient_active(): void
+    /**
+     * #1911 — REMPLACE `test_rattachee_a_une_periode_publiee_la_classe_devient_active` (#1021), où `is_active` suivait
+     * la Période et valait `null` sans elle. Décision du 25/12 (recette du 22/12) : une classe est active tant qu'elle
+     * n'est pas archivée, avec ou sans Période (https://github.com/ouedraogoissouf2012/lms_backend/issues/1911#issuecomment-8075516089).
+     * Rattacher une Période ne change donc pas son statut.
+     */
+    public function test_rattacher_une_periode_ne_change_pas_le_statut_de_la_classe(): void
     {
         $ecole = Institution::factory()->standalone()->create();
         $responsable = $this->responsable($ecole);
         $classe = $this->classeDe($ecole);
         $periode = $this->periodeDe($ecole, TrainingSessionStatus::Publiee);
 
-        self::assertNull($this->activiteListee($responsable, $classe));
+        self::assertTrue($this->activiteListee($responsable, $classe), 'sans période : active');
 
         $this->rattacher($responsable, $classe, $periode->id)->assertOk();
 
-        self::assertTrue($this->activiteListee($responsable, $classe));
+        self::assertTrue($this->activiteListee($responsable, $classe), 'rattachée : toujours active');
     }
 
     public function test_detacher_garde_les_inscriptions_deja_faites(): void

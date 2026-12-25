@@ -1834,8 +1834,9 @@ components:
                 - taux_remplissage
               description: |
                 Un bloc que la source ne livre pas vaut `null`, jamais 0. Dans
-                une ecole creee depuis le LMS, `nombre_seances_semaine`,
-                `capacite_classe` et `taux_remplissage` valent `null`.
+                une ecole creee depuis le LMS, `nombre_seances_semaine` vaut
+                `null` ; `capacite_classe` et `taux_remplissage` suivent la
+                capacite reglee de la classe (#1911), `null` sans elle.
               properties:
                 nombre_etudiants:
                   type: integer
@@ -1855,9 +1856,13 @@ components:
                     Le nombre de places tel que KLASSCI le donne (`nombre_places`),
                     ou `null`. Ecart connu : la source KLASSCI relaie la valeur sans
                     la normaliser ; une chaine numerique ressortirait telle quelle.
+                    Ecole creee depuis le LMS : la capacite reglee de la classe
+                    (`PUT /classes/{classe}/capacite`), `null` quand elle ne l'est
+                    pas (#1911).
                 taux_remplissage:
                   type: number
                   nullable: true
+                  description: "Les inscrits actifs sur la capacite, en pourcentage a deux decimales ; `null` sans capacite."
 
     # Les classes de l'etablissement, pour la gestion (lot 3a).
     ClassesEtablissement:
@@ -1922,9 +1927,10 @@ components:
           type: boolean
           nullable: true
           description: |
-            Ecole creee depuis le LMS : vrai si la Periode de la classe est
-            publiee et pas terminee ; faux pour toute autre Periode ; `null`
-            sans Periode, ou quand la Periode est supprimee (etat inconnu).
+            Ecole creee depuis le LMS : vrai tant que la classe n'est pas
+            archivee (`archivee_le` nul), avec ou sans Periode ; faux si elle
+            est archivee (#1911, recette du 22/12 ; il lisait la Periode depuis
+            #1021). La Periode est rendue a part, dans `periode`.
         periode:
           type: object
           nullable: true
@@ -1946,7 +1952,7 @@ components:
         places_totales:
           type: integer
           nullable: true
-          description: "Toujours `null` dans une ecole creee depuis le LMS : aucune capacite n'est tenue."
+          description: "Ecole creee depuis le LMS : la capacite reglee de la classe (`PUT /classes/{classe}/capacite`), `null` quand elle ne l'est pas (#1911)."
         nb_matieres:
           type: integer
           description: "Ecole creee depuis le LMS : le programme de la classe, en matieres de l'etablissement."

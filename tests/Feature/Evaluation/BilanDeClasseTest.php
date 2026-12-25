@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Tests\Feature\Evaluation;
 
 use App\Enums\InstitutionMode;
+use App\Enums\TrainingSessionStatus;
 use App\Models\Classe;
 use App\Models\Evaluation;
 use App\Models\EvaluationQuestion;
 use App\Models\EvaluationSubmission;
 use App\Models\Institution;
 use App\Models\Matiere;
+use App\Models\Program;
+use App\Models\TrainingSession;
 use App\Models\User;
 use App\Services\Classe\ClasseRoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -86,6 +89,27 @@ final class BilanDeClasseTest extends TestCase
             ->assertJsonPath('data.eleves.0.notes_manquantes', [$this->sansNote->id]);
         self::assertSame(['Maths 1', 'Physique 1', 'Maths 2'], array_column((array) $reponse->json('data.evaluations'), 'titre'), 'L\'évaluation aux résultats cachés n\'est pas une colonne.');
         self::assertSame([['matiere_id' => $this->matiereDe('Maths 1'), 'moyenne' => 10], ['matiere_id' => $this->matiereDe('Physique 1'), 'moyenne' => 16]], $reponse->json('data.eleves.0.matieres'));
+    }
+
+    /**
+     * #1911, l'historique : une classe déjà liée à une Période (ici close) garde ses résultats lisibles, à
+     * l'identique. La règle du statut (l'archive de la classe, plus sa Période) ne touche aucune donnée ; la colonne
+     * `training_session_id` reste.
+     */
+    public function test_une_classe_liee_a_une_periode_close_garde_ses_resultats_lisibles(): void
+    {
+        $this->jeuDeNotes(['seuil_reussite' => 14.4]);
+        $coordinateur = $this->membre($this->ecole, 'coordinateur');
+        $avant = $this->classement($this->bilan($coordinateur)->assertOk());
+        $periode = TrainingSession::factory()->create([
+            'institution_id' => $this->ecole->id,
+            'program_id' => Program::factory()->create(['institution_id' => $this->ecole->id])->id,
+            'status' => TrainingSessionStatus::Cloturee,
+        ]);
+        $this->classe->forceFill(['training_session_id' => $periode->id])->save();
+
+        self::assertCount(4, $avant);
+        self::assertSame($avant, $this->classement($this->bilan($coordinateur)->assertOk()));
     }
 
     public function test_la_periode_borne_les_evaluations(): void

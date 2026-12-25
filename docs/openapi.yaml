@@ -16538,29 +16538,29 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
 
   /rappels/desabonnement/{compte}:
-    parameters:
-      - name: compte
-        in: path
-        required: true
-        description: "Le compte dont le lien coupe les rappels de seance."
-        schema:
-          type: integer
-      - name: expires
-        in: query
-        required: true
-        description: "L echeance du lien (horodatage Unix), couverte par la signature."
-        schema:
-          type: integer
-      - name: signature
-        in: query
-        required: true
-        description: "La signature du lien, relative au chemin (`LienDeDesabonnement`)."
-        schema:
-          type: string
     post:
       tags:
         - Notifications
       operationId: couperLesRappelsParLien
+      parameters:
+        - name: compte
+          in: path
+          required: true
+          description: "Le compte dont le lien regle les rappels de seance."
+          schema:
+            type: integer
+        - name: expires
+          in: query
+          required: true
+          description: "L echeance du lien (horodatage Unix), couverte par la signature."
+          schema:
+            type: integer
+        - name: signature
+          in: query
+          required: true
+          description: "La signature du lien, relative au chemin (`LienDeDesabonnement`)."
+          schema:
+            type: string
       summary: "Couper les rappels de seance d un compte, sans connexion (lms#1936, decision P9)"
       description: |
         Route ANONYME par nature : la signature EST l autorisation, et elle ne permet qu une chose, sur un seul
@@ -16597,6 +16597,25 @@ paths:
       tags:
         - Notifications
       operationId: reactiverLesRappelsParLien
+      parameters:
+        - name: compte
+          in: path
+          required: true
+          description: "Le compte dont le lien regle les rappels de seance."
+          schema:
+            type: integer
+        - name: expires
+          in: query
+          required: true
+          description: "L echeance du lien (horodatage Unix), couverte par la signature."
+          schema:
+            type: integer
+        - name: signature
+          in: query
+          required: true
+          description: "La signature du lien, relative au chemin (`LienDeDesabonnement`)."
+          schema:
+            type: string
       summary: "Reactiver les rappels de seance d un compte, par le meme lien (lms#1936)"
       description: |
         Le bouton « Reactiver les rappels » de la page du front, avec la meme signature. Meme porte, meme debit.

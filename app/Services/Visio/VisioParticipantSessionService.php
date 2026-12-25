@@ -234,7 +234,7 @@ final class VisioParticipantSessionService
      * presence est deja enregistree, et le client est informe explicitement
      * plutot que renvoye vers une porte close sans motif.
      *
-     * @return array{visio_token: string|null, visio_token_available: bool, can_manage_recording: bool}
+     * @return array{visio_token: string|null, visio_token_available: bool, can_manage_recording: bool, is_moderator: bool}
      */
     private function accessToken(Seance $visio, User $user): array
     {
@@ -243,7 +243,8 @@ final class VisioParticipantSessionService
         // Deux questions, chacune a SA source (#1918). Moderer la salle : la gestion de l'ecole ou
         // l'enseignant proprietaire (canManage). Lancer l'enregistrement : ce que recording/start
         // accorde (canControl, l'enseignant proprietaire). Le drapeau recopiait le statut de
-        // moderateur : un coordinateur voyait « Enregistrer le cours », puis recevait un 403.
+        // moderateur : un coordinateur voyait « Enregistrer le cours », puis recevait un 403. Le client recoit
+        // les deux reponses a part (front#903) : `is_moderator` est le claim `moderator` du jeton, meme source.
         $peutGerer = $this->actorAuthorization->canManage($visio, $user);
         $peutEnregistrer = $this->enregistrements->canControl($visio, $user);
 
@@ -257,6 +258,7 @@ final class VisioParticipantSessionService
                 'visio_token' => null,
                 'visio_token_available' => false,
                 'can_manage_recording' => $peutEnregistrer,
+                'is_moderator' => $peutGerer,
             ];
         }
 
@@ -270,6 +272,7 @@ final class VisioParticipantSessionService
             ),
             'visio_token_available' => true,
             'can_manage_recording' => $peutEnregistrer,
+            'is_moderator' => $peutGerer,
         ];
     }
 }

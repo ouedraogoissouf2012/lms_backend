@@ -34,6 +34,12 @@ use App\Models\Matiere;
  * (Jusqu'à #1653 ce service n'en posait aucun : aucun accès par code n'existait ;
  * l'écran de #654 a montré qu'un admin distingue ses matières par leur code.)
  *
+ * ## Le coefficient et le crédit (#1909)
+ *
+ * Facultatifs : absents, ils restent NULS. Ce service leur inventait 1, que rien ne
+ * distinguait d'un 1 choisi. Le poids d'une matière sans coefficient dans une moyenne
+ * est le neutre, appliqué à la lecture (`CoefficientsDesMatieres`, #1676).
+ *
  * @see docs/adr/2026-09-18-848-01-catalogue-pedagogique-local.md
  */
 final class LocalMatiereCreator
@@ -59,8 +65,8 @@ final class LocalMatiereCreator
             'libelle' => $donnees['libelle'],
             'code' => CodeDeMatiere::normalise($donnees['code'] ?? null),
             'description' => $donnees['description'] ?? null,
-            'coefficient' => $donnees['coefficient'] ?? 1,
-            'credit' => $donnees['credit'] ?? 1,
+            'coefficient' => $donnees['coefficient'] ?? null,
+            'credit' => $donnees['credit'] ?? null,
             'institution_id' => $institution,
             // JAMAIS d'identifiant KLASSCI inventé : il rendrait la matière
             // indiscernable d'une matière miroitée, et la ferait entrer dans les

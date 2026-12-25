@@ -18,8 +18,10 @@ ni lancer ou arrêter un enregistrement.
    `"false"`. Le droit d'enregistrer rendu à l'interface (`can_manage_recording`) est une autre question
    (#1918) : il suit `recording/start` (`SeanceRecordingAccessService::canControl`), donc l'enseignant
    propriétaire seul. La gestion de l'école modère la salle sans lancer l'enregistrement.
-   Garde : `tests/Feature/LMS/Visio/RoleDansLaSalleEcoleAutonomeTest.php` et
-   `JoinVisioAccessTokenTest.php`.
+   La réponse de `/join` rend aussi le statut de modérateur à part, `is_moderator` (front#903) : même
+   source que le claim, rendu même sans jeton. Le front le lit pour la modération en salle.
+   Garde : `tests/Feature/LMS/Visio/RoleDansLaSalleEcoleAutonomeTest.php`,
+   `JoinVisioAccessTokenTest.php` et `LeStatutDeModerateurEstExpliciteTest.php`.
 2. **Prosody** vérifie le jeton (`token_verification`). Le module `token_affiliation` pose
    l'affiliation avant l'entrée (`muc-occupant-pre-join`) : `owner` si `moderator` vaut
    `"true"`, sinon `member`.

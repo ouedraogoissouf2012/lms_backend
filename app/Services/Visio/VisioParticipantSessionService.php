@@ -258,7 +258,7 @@ final class VisioParticipantSessionService
                 'visio_token' => null,
                 'visio_token_available' => false,
                 'can_manage_recording' => $peutEnregistrer,
-                'is_moderator' => $peutGerer,
+                'is_moderator' => $peutEnregistrer,
             ];
         }
 
@@ -272,7 +272,7 @@ final class VisioParticipantSessionService
             ),
             'visio_token_available' => true,
             'can_manage_recording' => $peutEnregistrer,
-            'is_moderator' => $peutGerer,
+            'is_moderator' => $peutEnregistrer,
         ];
     }
 }

@@ -123,7 +123,7 @@ final class CoefficientsDesMatieres
 
         $deLaMatiere = [];
         if ($matieres !== []) {
-            foreach (Matiere::query()->withoutGlobalScope('institution')->whereKey($matieres)->whereNotNull('coefficient')->get(['id', 'coefficient']) as $matiere) {
+            foreach (Matiere::query()->withoutGlobalScope('institution')->whereKey($matieres)->get(['id', 'coefficient']) as $matiere) {
                 $deLaMatiere[(int) $matiere->id] = (float) $matiere->coefficient;
             }
         }

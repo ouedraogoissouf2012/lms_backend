@@ -93,6 +93,12 @@ return [
             'depuis' => 'la purge du compte',
             'suit_le_compte' => true,
         ],
+        // lms#1936 : la préférence des rappels de séance d'un compte (clé étrangère en cascade).
+        'preferences_de_notification' => [
+            'libelle' => 'Préférences de notification (rappels de séance)',
+            'depuis' => 'la purge du compte',
+            'suit_le_compte' => true,
+        ],
         'demandes_decidees' => [
             'libelle' => 'Demandes d\'inscription décidées (rejetées ou inscrites)',
             'depuis' => 'la décision',

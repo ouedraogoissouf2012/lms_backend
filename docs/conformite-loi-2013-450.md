@@ -40,6 +40,7 @@
 | Présences aux séances | celle du compte | la purge du compte de l'élève | la purge du compte (cascade) |
 | Progression dans les leçons et les quiz | celle du compte | la purge du compte de l'élève | la purge du compte (cascade) |
 | Messages du forum, notifications et fichiers déposés | celle du compte | la purge du compte | la purge du compte (cascade) |
+| Préférences de notification (rappels de séance) | celle du compte | la purge du compte | la purge du compte (cascade) |
 | Demandes d'inscription décidées (rejetées ou inscrites) | 90 jours | la décision | purge planifiée chaque nuit (`admissions:purge --apply`) |
 | Demandes d'inscription jamais traitées | 365 jours | le dépôt de la demande | purge planifiée chaque nuit (`admissions:purge --apply`) |
 
@@ -77,7 +78,12 @@ et jamais parce qu'une horloge a sonné.
   - **Hors de l'export, délibérément** :
     - le contenu des fichiers, qui se télécharge par sa route ;
     - le journal d'audit, qui relève de la sécurité et se lit, sur demande, auprès de l'administration ;
-    - les séances masquées, une préférence d'affichage.
+    - les séances masquées, une préférence d'affichage ;
+    - les préférences de notification (rappels de séance), un réglage de l'envoi.
+- **Opposition aux rappels** (lms#1936) : les rappels de séance d'un compte se coupent dans ses Paramètres, ou sans
+  connexion par un lien signé, propre au compte, qui expire (60 jours par défaut, `RAPPELS_DESABONNEMENT_JOURS`). Ce
+  lien est destiné à chaque courriel de rappel : la messagerie peut l'actionner d'elle-même (RFC 8058), la page du
+  front attend un clic.
 - **Effacement** : la suppression d'un compte est d'abord réversible. Le compte est définitivement détruit au terme du
   délai ci-dessus, avec les données qui le suivent.
 

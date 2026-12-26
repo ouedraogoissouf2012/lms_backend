@@ -78,7 +78,7 @@ final class LocalInstitutionTeachersReader implements InstitutionTeachersReader
         $lireDetails = $details && $enseignants->isNotEmpty() && $institution !== null;
         $parEnseignant = $lireDetails ? $this->designationsParEnseignant($enseignants->modelKeys(), $institution) : [];
         $ordreDesClasses = $lireDetails ? $this->ordreDesClasses($enseignants->modelKeys(), $institution) : [];
-        $rattachements = $lireDetails ? $this->rattachements($parEnseignant, $institution) : [];
+        $rattachements = [];
 
         return array_values($enseignants->map(fn (User $enseignant): array => $details
             ? $this->ligne($enseignant, $profils[$enseignant->id] ?? null)

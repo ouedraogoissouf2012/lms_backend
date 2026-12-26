@@ -777,6 +777,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/classes/{classe}/programme": "*",
     "GET api/lms/classes/{classe}/resultats": "*",
     "GET api/lms/codes-emargement": [
         "enseignant",
@@ -796,6 +797,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/eleve/classes": "*",
     "GET api/lms/emplois-du-temps": [
         "coordinateur",
         "coordinator",
@@ -1436,6 +1438,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/classes/{classe}/programme": "*",
     "GET api/v1/lms/classes/{classe}/resultats": "*",
     "GET api/v1/lms/codes-emargement": [
         "enseignant",
@@ -1455,6 +1458,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/eleve/classes": "*",
     "GET api/v1/lms/emplois-du-temps": [
         "coordinateur",
         "coordinator",

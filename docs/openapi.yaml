@@ -1354,14 +1354,11 @@ components:
                 code:
                   type: string
                   nullable: true
+                # #1969 : le rattachement LOCAL de la classe, dans la forme de sa fiche ; `null` sans rattachement.
                 filiere:
-                  type: object
-                  nullable: true
-                  description: "Toujours null : le LMS ne tient pas la filiere."
+                  $ref: '#/components/schemas/StructureRattachee'
                 niveau:
-                  type: object
-                  nullable: true
-                  description: "Toujours null : le LMS ne tient pas le niveau."
+                  $ref: '#/components/schemas/StructureRattachee'
             cours:
               type: array
               items:
@@ -3149,7 +3146,7 @@ components:
             type: object
         classes:
           type: array
-          description: "Avec `with_details`. Ecole creee depuis le LMS : ses classes, aux ids de `/proxy/classes` ; filiere et niveau valent `null`."
+          description: "Avec `with_details`. Ecole creee depuis le LMS : ses classes, aux ids de `/proxy/classes`, `{id, nom, filiere, niveau}` ; filiere et niveau sont le rattachement LOCAL de la classe dans la forme de sa fiche (`StructureRattachee`), `null` sans rattachement (#1969)."
           items:
             type: object
         statistiques:
@@ -22597,9 +22594,10 @@ paths:
         l'ecole, avec les ids LOCAUX, sans aucun appel a KLASSCI ni ecriture de
         cache (`meta.source` `lms_local`). Avec `with_details` : les matieres ou
         l'enseignant est designe, avec leurs classes, et ses classes, aux ids de
-        `/proxy/classes`. Les heures, le taux, les seances, la filiere et le
-        niveau valent `null`, et aucun bloc `statistiques` n'est rendu : le LMS
-        ne les tient pas.
+        `/proxy/classes`. Les heures, le taux et les seances valent `null`, et
+        aucun bloc `statistiques` n'est rendu : le LMS ne les tient pas. La
+        filiere et le niveau d'une classe sont son rattachement LOCAL, dans la
+        forme de sa fiche, `null` sans rattachement (#1969).
       security:
         - sanctum: []
       parameters:

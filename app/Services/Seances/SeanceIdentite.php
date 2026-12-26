@@ -52,7 +52,7 @@ final readonly class SeanceIdentite
             $seance->classe_effectif ?? 0,
             // KLASSCI ne connaît pas la séance facultative, et le LMS n'y écrit aucune séance :
             // jamais vraie, même sur la ligne d'une école basculée de l'autonomie vers KLASSCI.
-            false,
+            (bool) $seance->facultative,
         );
     }
 

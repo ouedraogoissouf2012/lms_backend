@@ -262,6 +262,7 @@ final class TeachingSeancesFetcher
             'enseignant' => [
                 'id' => $user->klassci_id,
                 'nom' => $user->name,
+                'activation_en_attente' => null, // #1941 : jamais lu dans une école KLASSCI
             ],
         ] + $this->champsVisio($visioData);
     }

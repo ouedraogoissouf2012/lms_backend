@@ -6,9 +6,13 @@ namespace App\Http\Controllers\API\LMS;
 
 use App\Http\Controllers\API\Concerns\RendersKlassciBackedErrors;
 use App\Http\Controllers\AuthenticatedController;
+use App\Http\Requests\SeancesDeLaPlageRequest;
 use App\Http\Requests\UpcomingSeancesRequest;
+use App\Models\User;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\SeancesListReader;
 use App\Support\Logging\CaughtExceptionLog;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -21,12 +25,13 @@ use RuntimeException;
  *
  * ## Cohesion (SRP)
  *
- * All three endpoints return a list of séances scoped to the authenticated user.
+ * All four endpoints return a list of séances scoped to the authenticated user.
  * Detail endpoints (single séance) live in `LMSSeanceDetailsController`;
  * historical endpoints in `LMSSeancesHistoryController`.
  *
  * ## Endpoints
  *   - GET /api/lms/seances/upcoming     → upcomingSeances()
+ *   - GET /api/lms/seances?du&au        → seancesDeLaPlage()  (#1941, passées comprises)
  *   - GET /api/lms/seances/my-teaching  → myTeachingSeances()  (role:enseignant,coordinateur)
  *   - GET /api/lms/seances/my-classes   → myClassesSeances()
  *
@@ -50,43 +55,29 @@ final class LMSSeancesListController extends AuthenticatedController
      */
     public function upcomingSeances(UpcomingSeancesRequest $request, SeancesListReader $seances): JsonResponse
     {
-        try {
-            $user = $this->authenticatedUser($request);
+        return $this->liste($request, static function (User $user) use ($request, $seances): array {
+            // Lus comme avant, sans règle (UpcomingSeancesRequest) : `integer()` est le `(int)` d'avant.
+            $plage = PlageDeSeances::aVenir($request->integer('days', 30));
+            $teacherId = $request->input('teacher_id') !== null ? $request->integer('teacher_id') : null;
+            $classeId = $request->input('classe_id') !== null ? $request->integer('classe_id') : null;
 
-            // Convertir en int pour éviter erreur Carbon avec string
-            $days = (int) $request->input('days', 30);
-            $teacherId = $request->input('teacher_id');
-            $teacherId = $teacherId !== null ? (int) $teacherId : null;
-            $classeId = $request->input('classe_id');
-            $classeId = $classeId !== null ? (int) $classeId : null;
+            return $seances->getInRangeForUser($user, $plage, $teacherId, $classeId, $request->typeDeSeance());
+        }, 'Erreur récupération séances à venir');
+    }
 
-            $payload = $seances->getUpcomingForUser($user, $days, $teacherId, $classeId, $request->typeDeSeance());
-
-            // NON migré vers successResponse() : cette réponse expose une clé sœur
-            // `meta` à la racine. Le trait (DRY-only) OMET `meta` quand il est vide,
-            // alors que cette enveloppe doit TOUJOURS émettre la clé — la migration
-            // changerait la sortie sur le cas limite `meta = []`. Laissé inline.
-            return response()->json([
-                'success' => true,
-                'data' => $payload['data'],
-                'meta' => $payload['meta'],
-            ]);
-
-        } catch (RuntimeException $e) {
-            // §1.2 — le STATUT de KLASSCI est relayé, jamais son corps de réponse :
-            // le message vient d'une table fixe côté LMS.
-            return $this->renderKlassciFailure($e);
-        } catch (\Exception $e) {
-            $this->journal->error('Erreur récupération séances à venir', $e);
-
-            // NON migré : enveloppe d'erreur portant une clé sœur `error` (singulier)
-            // que le trait ne reproduit pas (errorResponse n'a qu'un `errors` pluriel).
-            return response()->json([
-                'success' => false,
-                'message' => 'Erreur lors de la récupération des séances',
-                'error' => 'Une erreur est survenue.',
-            ], 500);
-        }
+    /**
+     * GET /api/lms/seances?du=AAAA-MM-JJ&au=AAAA-MM-JJ (#1941) : toutes les séances de la plage,
+     * passées comprises, avec ou sans visio, dans la carte d'`upcoming`.
+     */
+    public function seancesDeLaPlage(SeancesDeLaPlageRequest $request, SeancesListReader $seances): JsonResponse
+    {
+        return $this->liste($request, static fn (User $user): array => $seances->getInRangeForUser(
+            $user,
+            $request->plage(),
+            $request->teacherId(),
+            $request->classeId(),
+            $request->typeDeSeance(),
+        ), 'Erreur récupération séances de la plage');
     }
 
     /**
@@ -146,6 +137,40 @@ final class LMSSeancesListController extends AuthenticatedController
             return $this->renderKlassciFailure($e);
         } catch (\Exception $e) {
             $this->journal->error('Erreur récupération séances étudiant', $e);
+
+            // NON migré : enveloppe d'erreur portant une clé sœur `error` (singulier)
+            // que le trait ne reproduit pas (errorResponse n'a qu'un `errors` pluriel).
+            return response()->json([
+                'success' => false,
+                'message' => 'Erreur lors de la récupération des séances',
+                'error' => 'Une erreur est survenue.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Les séances d'une plage dans l'enveloppe des listes. NON migré vers successResponse() : la
+     * clé sœur `meta` est TOUJOURS émise, là où le trait (DRY-only) l'OMET quand elle est vide.
+     *
+     * @param  Closure(User): array{data: array<int, array<string, mixed>>, meta: array<string, mixed>}  $lire
+     */
+    private function liste(Request $request, Closure $lire, string $erreur): JsonResponse
+    {
+        try {
+            $payload = $lire($this->authenticatedUser($request));
+
+            return response()->json([
+                'success' => true,
+                'data' => $payload['data'],
+                'meta' => $payload['meta'],
+            ]);
+
+        } catch (RuntimeException $e) {
+            // §1.2 — le STATUT de KLASSCI est relayé, jamais son corps de réponse :
+            // le message vient d'une table fixe côté LMS.
+            return $this->renderKlassciFailure($e);
+        } catch (\Exception $e) {
+            $this->journal->error($erreur, $e);
 
             // NON migré : enveloppe d'erreur portant une clé sœur `error` (singulier)
             // que le trait ne reproduit pas (errorResponse n'a qu'un `errors` pluriel).

@@ -105,6 +105,8 @@ Route::middleware(['auth:sanctum', 'klassci.sync'])->prefix('lms')->group(functi
     // Séances à venir (pré-création rooms)
     Route::get('/seances/upcoming', [LMSSeancesListController::class, 'upcomingSeances'])
         ->name('lms.seances.upcoming');
+    // #1941 : les séances d'une plage du / au, passées comprises, avec ou sans visio.
+    Route::get('/seances', [LMSSeancesListController::class, 'seancesDeLaPlage'])->name('lms.seances.index');
 
     // Historique des séances (séances ayant eu une visio) - DOIT être AVANT {seanceId}
     Route::get('/seances/history', [LMSSeancesHistoryController::class, 'getSeancesHistory'])

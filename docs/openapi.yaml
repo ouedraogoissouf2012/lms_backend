@@ -2937,6 +2937,13 @@ components:
         enseignant:
           type: object
           description: "Ecole creee depuis le LMS : le responsable de la seance, a defaut son auteur (#1908) ; `id` est l'id de son compte, celui du filtre `teacher_id`."
+          required:
+            - activation_en_attente
+          properties:
+            activation_en_attente:
+              type: boolean
+              nullable: true
+              description: "#1941, le sens de la liste des comptes (#1883) : le compte du responsable attend son activation par lien. Booleen pour la gestion d'une ecole creee depuis le LMS (elle peut renvoyer le lien). `null` pour tout autre lecteur, pour une seance sans responsable de l'etablissement, et dans une ecole creee depuis KLASSCI. Toujours present quand `enseignant` est un objet."
         visio:
           type: object
           nullable: true
@@ -9870,6 +9877,101 @@ paths:
                 $ref: '#/components/schemas/KlassciIndisponible'
 
   /lms/seances:
+    get:
+      tags:
+        - Visio
+      operationId: listSeancesDeLaPlage
+      summary: "Les seances d'une plage de dates, passees comprises (#1941)"
+      description: |
+        Toutes les seances de la plage `du` .. `au` (jours inclus), passees
+        comprises, avec ou sans visio : la seance terminee n'est PAS retiree,
+        a la difference de `/lms/seances/upcoming`. Meme carte, memes roles,
+        memes filtres et meme source que `upcoming` ; `meta` rend les bornes
+        appliquees (`date_debut` = `du`, `date_fin` = `au`) et les filtres.
+
+        **Ecole creee depuis KLASSCI.** Le jeton KLASSCI PERSONNEL est exige
+        (sinon 401 `klassci_token_missing`). La gestion lit les seances miroirs
+        du LMS de la plage ; les autres roles, l'emploi du temps KLASSCI de
+        leurs matieres, demande SUR LA PLAGE.
+
+        **Ecole creee depuis le LMS**, ou basculee. Les seances locales de la
+        plage, avec les ids LOCAUX, selon la grille d'`upcoming` (D119).
+      security:
+        - sanctum: []
+      parameters:
+        - name: du
+          in: query
+          required: true
+          description: "Premier jour, `AAAA-MM-JJ`."
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: true
+          description: "Dernier jour compris, `AAAA-MM-JJ` ; `au` >= `du`, 92 jours d'ecart au plus."
+          schema:
+            type: string
+            format: date
+        - name: teacher_id
+          in: query
+          description: "Comme `upcoming` : ne filtre que pour la gestion."
+          schema:
+            type: integer
+            minimum: 1
+        - name: classe_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: type
+          in: query
+          required: false
+          description: "#1668 : ne garder que les seances de ce type (liste fermee) ; une seance sans type n'y passe jamais."
+          schema:
+            type: string
+            enum: [cm, td, tp, projet, travail_personnel, examen]
+      responses:
+        '200':
+          description: "Les seances de la plage, et les bornes appliquees"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeancesAVenir'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          $ref: '#/components/responses/KlassciUnauthorized'
+        '403':
+          description: "Etablissement desactive, compte sans etablissement (`no_institution`), ou refus de KLASSCI relaye."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefusClasseEleves'
+        '422':
+          description: "Sur son champ : `du` ou `au` absent ou hors format, `au` avant `du` ou plus de 92 jours apres, `teacher_id` ou `classe_id` non entier, `type` hors de la liste fermee."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: "Defaillance interne, rapportee une fois au journal, sans le message ni les valeurs d'une requete."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisioErreurInterne'
+        '503':
+          description: "Ecole creee depuis KLASSCI : KLASSCI indisponible."
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KlassciIndisponible'
     post:
       tags:
         - Visio

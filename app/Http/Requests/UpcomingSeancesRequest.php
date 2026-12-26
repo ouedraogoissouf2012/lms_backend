@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Enums\TypeDeSeance;
+use App\Http\Requests\Concerns\LitLeTypeDeSeance;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * `GET /lms/seances/upcoming` : le filtre `type` (#1668), dans la liste fermée.
@@ -19,6 +18,8 @@ use Illuminate\Validation\Rule;
  */
 final class UpcomingSeancesRequest extends FormRequest
 {
+    use LitLeTypeDeSeance;
+
     public function authorize(): bool
     {
         return true;
@@ -30,14 +31,7 @@ final class UpcomingSeancesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['sometimes', 'nullable', Rule::enum(TypeDeSeance::class)],
+            'type' => self::regleDuType(),
         ];
-    }
-
-    public function typeDeSeance(): ?TypeDeSeance
-    {
-        $type = $this->validated('type');
-
-        return is_string($type) ? TypeDeSeance::from($type) : null;
     }
 }

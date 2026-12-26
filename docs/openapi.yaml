@@ -1787,7 +1787,39 @@ components:
                 La classe. L en-tete lit `id`, `name` (ou `libelle`, `nom`),
                 `code`, `filiere.nom` et `niveau.nom`. Ouvert : la source KLASSCI
                 relaie la classe telle que KLASSCI la decrit. Dans une ecole creee
-                depuis le LMS, `filiere` et `niveau` valent `null`.
+                depuis le LMS, la fiche dit ce que dit la ligne de la liste
+                (`GET /proxy/classes`) pour la meme classe : `is_active`,
+                `filiere` et `niveau`, dans la meme forme (#1957).
+              properties:
+                is_active:
+                  type: boolean
+                  nullable: true
+                  description: |
+                    Ecole creee depuis le LMS : vrai tant que la classe n est pas
+                    archivee (`archivee_le` nul), avec ou sans Periode, comme la
+                    liste (#1911, #1957). Source KLASSCI : relaye tel quel.
+                filiere:
+                  description: |
+                    Ecole creee depuis le LMS, ou basculee : la filiere LOCALE de la
+                    classe (#1648 B), `{id, nom, code}`, ou `null` sans
+                    rattachement, comme la liste (#1957). Source KLASSCI : relayee
+                    telle quelle.
+                  nullable: true
+                  oneOf:
+                    - type: object
+                    - type: integer
+                    - type: string
+                niveau:
+                  description: |
+                    Ecole creee depuis le LMS, ou basculee : le niveau d etudes
+                    LOCAL de la classe (#1648 B), `{id, nom, code}`, ou `null` sans
+                    rattachement, comme la liste (#1957). Source KLASSCI : relaye
+                    tel quel.
+                  nullable: true
+                  oneOf:
+                    - type: object
+                    - type: integer
+                    - type: string
             etudiants:
               type: array
               description: |
@@ -1905,9 +1937,10 @@ components:
           nullable: true
         filiere:
           description: |
-            Ecole creee depuis KLASSCI : un objet ou un identifiant. Toujours
-            `null` dans une ecole creee depuis le LMS, ou basculee : aucune
-            filiere n'est lue en local.
+            Ecole creee depuis KLASSCI : un objet ou un identifiant. Ecole creee
+            depuis le LMS, ou basculee : la filiere LOCALE de la classe (#1648 B),
+            `{id, nom, code}`, ou `null` sans rattachement ; la fiche rend la
+            meme (#1957).
           nullable: true
           oneOf:
             - type: object
@@ -1915,9 +1948,10 @@ components:
             - type: string
         niveau:
           description: |
-            Ecole creee depuis KLASSCI : un objet ou un identifiant. Toujours
-            `null` dans une ecole creee depuis le LMS, ou basculee : aucun
-            niveau n'est lu en local.
+            Ecole creee depuis KLASSCI : un objet ou un identifiant. Ecole creee
+            depuis le LMS, ou basculee : le niveau d etudes LOCAL de la classe
+            (#1648 B), `{id, nom, code}`, ou `null` sans rattachement ; la fiche
+            rend le meme (#1957).
           nullable: true
           oneOf:
             - type: object

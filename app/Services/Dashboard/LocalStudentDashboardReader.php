@@ -114,7 +114,7 @@ final class LocalStudentDashboardReader implements StudentDashboardReader
             'name' => $classe->libelle,
             'libelle' => $classe->libelle,
             'code' => $classe->code,
-        ] + ['filiere' => StatutEtRattachementDeClasse::rattachement($classe)['filiere'], 'niveau' => null];
+        ] + StatutEtRattachementDeClasse::rattachement($classe);
     }
 
     /**

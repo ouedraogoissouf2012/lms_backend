@@ -64,7 +64,7 @@ final class RedactionDuRappel
             fin: $seance->fin_seance === null ? null : CarbonImmutable::instance($seance->fin_seance)->setTimezone($fuseau->tz()),
             envoyeLe: CarbonImmutable::now()->setTimezone($fuseau->tz()),
             fuseau: $fuseau,
-            lienFiche: $front.'/seances/'.$fiche->de($seance),
+            lienFiche: $front.self::fiche($fiche->de($seance)),
             lienParametres: $front.($enseignant ? self::PARAMETRES_ENSEIGNANT : self::PARAMETRES_APPRENANT),
             lienDesabonnement: $this->liens->pourLaPage($compte),
         ), $this->liens->pourLaMessagerie($compte));
@@ -93,6 +93,15 @@ final class RedactionDuRappel
         $texte = self::premierTexte([$nom, $seance->enseignant_nom], '');
 
         return $texte === '' ? null : $texte;
+    }
+
+    /**
+     * Le lien profond de la fiche dans le FRONT, la forme de `NotificationPresenter` : jamais une adresse de l'API
+     * KLASSCI, dont la route `seances/{id}` n'existe pas (`NoPhantomKlassciSeanceProbeTest`).
+     */
+    private static function fiche(int $id): string
+    {
+        return "/seances/{$id}";
     }
 
     /** @param  list<mixed>  $candidats */

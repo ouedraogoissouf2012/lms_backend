@@ -23,4 +23,10 @@ enum FuseauHoraire: string
     {
         return new DateTimeZone($this->value);
     }
+
+    /** Le fuseau écrit en toutes lettres dans un courriel (R6), comme la maquette validée le montre. */
+    public function enClair(): string
+    {
+        return $this === self::GmtPlusUn ? 'heure de Cotonou (GMT+1)' : 'heure d’Abidjan (GMT)';
+    }
 }

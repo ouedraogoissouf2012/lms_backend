@@ -89,6 +89,8 @@ valeurs se posent dans Dokploy ; **aucune n'est dans le dépôt**.
 | `ACTIVATION_REINITIALISATION_MINUTES` | `60` (défaut) | Durée d'un lien de réinitialisation |
 | `ACTIVATION_REINITIALISATION_INTERVALLE_MINUTES` | `2` (défaut) | Délai minimal entre deux liens pour un même compte |
 | `RAPPELS_DESABONNEMENT_JOURS` | `60` (défaut) | Validité du lien signé qui coupe les rappels de séance d'un compte sans connexion (lms#1936) |
+| `COURRIELS_PAR_JOUR` | `300` (défaut, offre gratuite Brevo) | Offre du compte d'envoi, en courriels par jour pour toute la plateforme : borne les rappels de séance (lms#1936, R6). À poser selon l'offre réelle |
+| `RAPPELS_MARGE_ACTIVATION` | `100` (défaut, jamais sous 50) | Part de l'offre que les rappels de séance ne prennent jamais : elle reste aux liens d'activation (#1883) et aux autres courriels |
 
 **Le canal ne s'ouvre que s'il est complet** (`App\Services\Mail\CanalDeCourriel`) : un mailer
 autre que `log` ou `array`, un expéditeur autre que `hello@example.com`, l'hôte et

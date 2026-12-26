@@ -5783,7 +5783,7 @@ components:
               description: "Decide par le serveur : vrai si ce compte peut lancer l'enregistrement (recording/start), c'est-a-dire l'enseignant proprietaire de la seance. La gestion de l'ecole modere la salle sans enregistrer (#1918)."
             is_moderator:
               type: boolean
-              description: "Decide par le serveur, meme source que le claim context.user.moderator du jeton : vrai pour l'enseignant proprietaire de la seance et pour la gestion de l'ecole. Rendu aussi sans jeton (Jitsi non configure). Distinct de can_manage_recording (front#903)."
+              description: "Decide par le serveur, meme source que le claim context.user.moderator du jeton (StatutDeModerateur) : vrai pour l'enseignant proprietaire de la seance, et pour la gestion de l'ecole qui a accorde sa Captation (#1926 ; sans elle, la gestion entre comme un apprenant). La Captation est lue a l'entree. Rendu aussi sans jeton (Jitsi non configure). Distinct de can_manage_recording (front#903)."
 
     ErrorWithDetail:
       type: object
@@ -12071,6 +12071,9 @@ paths:
           description: |
             Etablissement desactive, role non admis (`seances.gerer`), ou, avec
             `reason: actor_not_authorized`, compte qui ne gere pas la seance.
+            Avec `reason: moderateur_sans_captation` (#1926) : la gestion qui n'a
+            pas accorde sa Captation ne modere pas la salle, donc ne donne pas la
+            parole (meme statut que le claim `moderator` du jeton).
           content:
             application/json:
               schema:

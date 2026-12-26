@@ -29,6 +29,7 @@ final class SeanceRecordingControlService
         private readonly DiffusionDesEnregistrements $diffusion,
         private readonly PolitiqueDeCaptation $politique,
         private readonly IntervenantsDeLEnregistrement $intervenants,
+        private readonly GestionIntervenante $gestion,
     ) {}
 
     /**
@@ -64,6 +65,7 @@ final class SeanceRecordingControlService
         $this->stateCache->remember($seance, $recording);
         if ($created) {
             $this->auditRecording('visio_recording_start', $seance, $recording);
+            $this->gestion->auDemarrage($seance, $recording); // #1926 : la gestion connectée avec sa Captation
         }
 
         return $this->ok($recording->toRecordingPayload(), $seance, $user);

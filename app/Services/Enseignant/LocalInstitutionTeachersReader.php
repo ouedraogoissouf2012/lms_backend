@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Services\Enseignant;
 
 use App\Enums\Role;
+use App\Http\Presenters\StatutEtRattachementDeClasse;
+use App\Models\Classe;
 use App\Models\ProfilEnseignant;
 use App\Models\User;
 use App\Services\Klassci\TeacherDirectory\TeacherDirectoryVisibility;
@@ -26,8 +28,10 @@ use Illuminate\Support\Facades\DB;
  *   classes, et ses classes. C'est la règle de `ClassesEnseignees` (désignation
  *   sur `classe_matiere`, matière et classe de l'établissement), lue en UNE
  *   requête pour toute la liste. Ce que le LMS ne tient pas (heures, taux,
- *   séances, filière, niveau) vaut `null`, et aucun bloc `statistiques` n'est
- *   rendu (D120) : le front masque alors ces blocs.
+ *   séances) vaut `null`, et aucun bloc `statistiques` n'est rendu (D120) : le
+ *   front masque alors ces blocs. La filière et le niveau d'une classe sont son
+ *   rattachement LOCAL, dans la forme de sa fiche, `null` sans rattachement
+ *   (#1969, {@see StatutEtRattachementDeClasse::rattachement()}), lus en lot.
  */
 final class LocalInstitutionTeachersReader implements InstitutionTeachersReader
 {
@@ -74,10 +78,41 @@ final class LocalInstitutionTeachersReader implements InstitutionTeachersReader
         $lireDetails = $details && $enseignants->isNotEmpty() && $institution !== null;
         $parEnseignant = $lireDetails ? $this->designationsParEnseignant($enseignants->modelKeys(), $institution) : [];
         $ordreDesClasses = $lireDetails ? $this->ordreDesClasses($enseignants->modelKeys(), $institution) : [];
+        $rattachements = $lireDetails ? $this->rattachements($parEnseignant, $institution) : [];
 
         return array_values($enseignants->map(fn (User $enseignant): array => $details
-            ? $this->ligne($enseignant, $profils[$enseignant->id] ?? null) + $this->details($parEnseignant[$enseignant->id] ?? [], $ordreDesClasses[$enseignant->id] ?? [])
+            ? $this->ligne($enseignant, $profils[$enseignant->id] ?? null)
+                + $this->details($parEnseignant[$enseignant->id] ?? [], $ordreDesClasses[$enseignant->id] ?? [], $rattachements)
             : $this->ligne($enseignant, $profils[$enseignant->id] ?? null))->all());
+    }
+
+    /**
+     * La filière et le niveau LOCAUX des classes désignées (#1969), en UNE requête pour les classes et une par
+     * relation, bornés à l'établissement, rangés par id de classe.
+     *
+     * @param  array<int, list<array{matiere_id: int, matiere_nom: ?string, matiere_code: ?string, classe_id: int, classe_nom: ?string}>>  $parEnseignant
+     * @return array<int, array{filiere: array{id: int, nom: string, code: string|null}|null, niveau: array{id: int, nom: string, code: string|null}|null}>
+     */
+    private function rattachements(array $parEnseignant, int $institution): array
+    {
+        $ids = array_values(array_unique(array_merge([], ...array_map(
+            static fn (array $designations): array => array_column($designations, 'classe_id'),
+            array_values($parEnseignant),
+        ))));
+
+        if ($ids === []) {
+            return [];
+        }
+        $rattachements = [];
+        foreach (Classe::query()->withoutGlobalScopes()->where('institution_id', $institution)->whereKey($ids)
+            ->with(['filiereLocale', 'niveauLocale'])->get() as $classe) {
+            $id = self::entier($classe->getKey());
+            if ($id !== null) {
+                $rattachements[$id] = StatutEtRattachementDeClasse::rattachement($classe);
+            }
+        }
+
+        return $rattachements;
     }
 
     /**
@@ -152,9 +187,10 @@ final class LocalInstitutionTeachersReader implements InstitutionTeachersReader
     /**
      * @param  list<array{matiere_id: int, matiere_nom: ?string, matiere_code: ?string, classe_id: int, classe_nom: ?string}>  $designations  celles d'UN enseignant
      * @param  list<int>  $ordreDesClasses  ses classes, dans l'ordre de la base
+     * @param  array<int, array{filiere: mixed, niveau: mixed}>  $rattachements  par id de classe (#1969)
      * @return array{matieres: list<array<string, mixed>>, classes: list<array<string, mixed>>}
      */
-    private function details(array $designations, array $ordreDesClasses): array
+    private function details(array $designations, array $ordreDesClasses, array $rattachements): array
     {
         $matieres = [];
         $classes = [];
@@ -172,7 +208,8 @@ final class LocalInstitutionTeachersReader implements InstitutionTeachersReader
                 'nb_seances_effectuees' => null,
             ];
             $matieres[$d['matiere_id']]['classes'][] = ['id' => $d['classe_id'], 'nom' => $d['classe_nom']];
-            $classes[$d['classe_id']] ??= ['id' => $d['classe_id'], 'nom' => $d['classe_nom'], 'filiere' => null, 'niveau' => null];
+            $classes[$d['classe_id']] ??= ['id' => $d['classe_id'], 'nom' => $d['classe_nom']]
+                + ($rattachements[$d['classe_id']] ?? ['filiere' => null, 'niveau' => null]);
         }
 
         // Les classes de l'enseignant dans l'ordre de la base, comme celles d'une

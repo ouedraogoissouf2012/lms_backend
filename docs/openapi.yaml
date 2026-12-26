@@ -6509,6 +6509,79 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ReglagesDeLaPresence'
+    ReglagesDesRappels:
+      type: object
+      additionalProperties: false
+      required:
+        - actifs
+        - premier_rappel_minutes
+        - second_rappel_minutes
+        - apprenants
+        - enseignant
+        - facultatives
+      properties:
+        actifs:
+          type: boolean
+          description: "Rappels actifs : envoyer des rappels de seance par courriel. Defaut : oui."
+        premier_rappel_minutes:
+          type: integer
+          enum: [2880, 1440, 720, 0]
+          description: "Minutes avant le debut : 48 h, la veille (24 h, defaut), 12 h, ou 0 (aucun)."
+        second_rappel_minutes:
+          type: integer
+          enum: [60, 30, 15, 0]
+          description: "Minutes avant le debut : 1 h, 30 min, 15 min (defaut, ouverture de la salle), ou 0 (aucun)."
+        apprenants:
+          type: boolean
+          description: "Aux apprenants de la classe. Defaut : oui."
+        enseignant:
+          type: boolean
+          description: "A l enseignant de la seance. Defaut : oui."
+        facultatives:
+          type: boolean
+          description: "Aussi pour les seances facultatives. Defaut : oui."
+    ReglagesDesRappelsReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReglagesDesRappels'
+    FuseauDeLEcole:
+      type: object
+      additionalProperties: false
+      required:
+        - zone
+      properties:
+        zone:
+          type: string
+          enum:
+            - Africa/Abidjan
+            - Africa/Lagos
+          description: "Zone IANA : Africa/Abidjan (GMT, defaut) ou Africa/Lagos (GMT+1)."
+    FuseauDeLEcoleReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FuseauDeLEcole'
     PreferencesDeNotification:
       type: object
       additionalProperties: false
@@ -16577,6 +16650,179 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /lms/rappels/reglages:
+    get:
+      tags:
+        - Rappels
+      operationId: getReglagesDesRappels
+      summary: "Les reglages des rappels de seance de l ecole (lms#1936)"
+      description: |
+        Les rappels de seance par courriel de l ecole de l appelant : actifs ou non, le premier et le
+        second delai (en minutes avant le debut ; 0 = aucun), et les destinataires. Rendus avec leur
+        defaut quand l ecole ne les a pas regles (la veille et 15 min avant, apprenants et enseignant,
+        seances facultatives comprises), ou qu une valeur stockee est hors liste. Lecture de la gestion
+        (`permission:pilotage.consulter`) : le coordinateur consulte. Les deux volets.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Les reglages en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDesRappelsReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Rappels
+      operationId: putReglagesDesRappels
+      summary: "Regler les rappels de seance de l ecole (lms#1936)"
+      description: |
+        Remplace les reglages sous `settings.rappels`, sans toucher aux autres reglages de l ecole.
+        Delais dans une liste fermee. Reserve a l administration (`permission:rappels.reglages`).
+        Journalise (`rappels_settings_updated`, avant et apres).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglagesDesRappels'
+      responses:
+        '200':
+          description: "Les reglages enregistres."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDesRappelsReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Reglage absent, oui/non qui n est pas un booleen, ou delai hors liste (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/ecole/fuseau:
+    get:
+      tags:
+        - Rappels
+      operationId: getFuseauDeLEcole
+      summary: "Le fuseau horaire de l ecole (lms#1936)"
+      description: |
+        La zone IANA de l ecole de l appelant, dans une liste fermee : `Africa/Abidjan` (GMT, le defaut)
+        ou `Africa/Lagos` (GMT+1). Les heures des rappels et de la fiche de classe s y affichent. Une zone
+        stockee hors liste rend le defaut. Lecture de la gestion (`permission:pilotage.consulter`).
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Le fuseau en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuseauDeLEcoleReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Rappels
+      operationId: putFuseauDeLEcole
+      summary: "Regler le fuseau horaire de l ecole (lms#1936)"
+      description: |
+        Remplace la zone sous `settings.fuseau`, sans toucher aux autres reglages de l ecole. Reserve a
+        l administration (`permission:ecole.fuseau`). Journalise (`fuseau_settings_updated`, avant et apres).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FuseauDeLEcole'
+      responses:
+        '200':
+          description: "Le fuseau enregistre."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuseauDeLEcoleReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Zone absente ou hors liste (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /lms/notifications/mes-preferences:
     get:
       tags:
@@ -25604,6 +25850,8 @@ tags:
     description: "Course chapters and content"
   - name: "Notifications"
     description: "User notifications"
+  - name: "Rappels"
+    description: "Les rappels de seance par courriel et le fuseau horaire de l ecole (lms#1936)"
   - name: "Files"
     description: "File upload and download"
   - name: "Emplois du temps"

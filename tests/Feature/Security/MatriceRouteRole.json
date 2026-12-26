@@ -788,6 +788,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/ecole/fuseau": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/emplois-du-temps": [
         "coordinateur",
         "coordinator",
@@ -874,6 +882,14 @@
         "supradmin"
     ],
     "GET api/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/lms/rappels/reglages": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -1431,6 +1447,14 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/ecole/fuseau": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/v1/lms/emplois-du-temps": [
         "coordinateur",
         "coordinator",
@@ -1517,6 +1541,14 @@
         "supradmin"
     ],
     "GET api/v1/lms/presences/synthese": [
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/lms/rappels/reglages": [
         "coordinateur",
         "coordinator",
         "admin",
@@ -3652,6 +3684,12 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/lms/ecole/fuseau": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/lms/emplois-du-temps/{emploiId}": [
         "coordinateur",
         "coordinator",
@@ -3678,6 +3716,12 @@
         "supradmin"
     ],
     "PUT api/lms/notifications/mes-preferences": "*",
+    "PUT api/lms/rappels/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/lms/seances/{seanceId}/appel": [
         "enseignant",
         "teacher",
@@ -3910,6 +3954,12 @@
         "superAdmin",
         "supradmin"
     ],
+    "PUT api/v1/lms/ecole/fuseau": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/v1/lms/emplois-du-temps/{emploiId}": [
         "coordinateur",
         "coordinator",
@@ -3936,6 +3986,12 @@
         "supradmin"
     ],
     "PUT api/v1/lms/notifications/mes-preferences": "*",
+    "PUT api/v1/lms/rappels/reglages": [
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "PUT api/v1/lms/seances/{seanceId}/appel": [
         "enseignant",
         "teacher",

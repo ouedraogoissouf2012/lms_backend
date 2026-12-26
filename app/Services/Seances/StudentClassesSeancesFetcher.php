@@ -205,6 +205,7 @@ final class StudentClassesSeancesFetcher
             'programmation' => SeanceProgrammationNormalizer::blocKlassci($prog),
             'salle' => $prog['salle'] ?? null, // Aussi en racine pour compatibilité
             'type_seance' => TypeDeSeance::depuisKlassci($seance['type_cours'] ?? null)?->value, // #1668
+            'facultative' => false, // #913 : KLASSCI ne connaît pas la séance facultative
             'matiere' => [
                 'id' => $matiereId,
                 'nom' => $matiere['nom'] ?? $matiere['name'] ?? $matiere['libelle'] ?? 'N/A',

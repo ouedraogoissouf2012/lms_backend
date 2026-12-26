@@ -65,6 +65,9 @@ enum Permission: string
     case HeuresRapport = 'heures.rapport';
     // #1704 : régler les seuils de l'alerte de décrochage de l'école (son administration).
     case SuiviReglages = 'suivi.reglages';
+    // lms#1936 : régler les rappels de séance de l'école (délais, destinataires) et son fuseau horaire.
+    case RappelsReglages = 'rappels.reglages';
+    case EcoleFuseau = 'ecole.fuseau';
 
     // ─── L'élève
     case InscriptionRejoindre = 'inscription.rejoindre';

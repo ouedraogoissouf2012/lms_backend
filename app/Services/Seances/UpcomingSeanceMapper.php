@@ -53,6 +53,7 @@ final class UpcomingSeanceMapper
             'programmation' => SeanceProgrammationNormalizer::blocKlassci($prog),
             'salle' => $prog['salle'] ?? null, // Aussi en racine pour compatibilité
             'type_seance' => TypeDeSeance::depuisKlassci($seance['type_cours'] ?? null)?->value, // #1668
+            'facultative' => false, // #913 : KLASSCI ne connaît pas la séance facultative
             'matiere' => [
                 'id' => $matiere['id'] ?? null,
                 'libelle' => $matiere['nom'] ?? $matiere['libelle'] ?? 'N/A', // KLASSCI utilise 'nom'

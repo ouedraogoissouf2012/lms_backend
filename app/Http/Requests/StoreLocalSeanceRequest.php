@@ -48,6 +48,8 @@ final class StoreLocalSeanceRequest extends FormRequest
             'type_seance' => ['sometimes', 'nullable', Rule::enum(TypeDeSeance::class)],
             // #1668 : la fin, facultative ; absente, aucune n'est écrite (fin effective : ConflitsDHoraire).
             'fin_seance' => ['sometimes', 'nullable', 'date', 'regex:'.self::DATE_ISO_AVEC_DECALAGE, 'after:date_seance'],
+            // #913 : la séance facultative ; absente, la séance reste obligatoire.
+            'facultative' => 'sometimes|boolean',
             // #1668 : passer outre un conflit d'horaire ; la gestion seule (ConflitsDHoraire).
             'forcer_conflit' => 'sometimes|boolean',
         ];

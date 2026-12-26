@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Visio\Recording;
 
+use App\Enums\MotifDeMasquage;
 use App\Models\Chapter;
 use App\Models\SeanceRecording;
 use App\Models\User;
@@ -31,6 +32,11 @@ use Illuminate\Database\Eloquent\Collection;
  * L'ordre de passage, la progression et le décrochage la lisent pour CHAQUE élève : deux élèves de la
  * même classe, l'un présent au cours, l'autre arrivé après, n'ont pas la même leçon.
  * {@see masquesParCompte()} la lit pour une classe entière, sans requête par élève.
+ *
+ * ## Le motif (frontend_lms#913, F1)
+ *
+ * {@see motifsPour()} dit pourquoi un enregistrement est masqué ({@see MotifDeMasquage}) : la même
+ * {@see motif()} décide du masque et de son motif, les deux ne peuvent pas diverger.
  */
 final class DiffusionDesEnregistrements
 {
@@ -51,6 +57,17 @@ final class DiffusionDesEnregistrements
     }
 
     /**
+     * Pourquoi chacun des chapitres donnés est masqué à ce compte ; un chapitre qu'il voit est absent.
+     *
+     * @param  iterable<mixed>  $chapterIds
+     * @return array<int, MotifDeMasquage> par chapitre masqué
+     */
+    public function motifsPour(User $user, iterable $chapterIds): array
+    {
+        return $this->motifsParCompte([$user], $chapterIds)[$user->id] ?? [];
+    }
+
+    /**
      * Les chapitres que chacun de ces comptes ne voit pas, lus en une passe.
      *
      * @param  iterable<User>  $comptes
@@ -59,6 +76,21 @@ final class DiffusionDesEnregistrements
      */
     public function masquesParCompte(iterable $comptes, iterable $chapterIds): array
     {
+        return array_map(
+            static fn (array $motifs): array => array_keys($motifs),
+            $this->motifsParCompte($comptes, $chapterIds),
+        );
+    }
+
+    /**
+     * Par compte, le motif de chaque chapitre qu'il ne voit pas, lu en une passe.
+     *
+     * @param  iterable<User>  $comptes
+     * @param  iterable<mixed>  $chapterIds
+     * @return array<int, array<int, MotifDeMasquage>> par compte, puis par chapitre
+     */
+    private function motifsParCompte(iterable $comptes, iterable $chapterIds): array
+    {
         $lecteurs = [];
         foreach ($comptes as $compte) {
             $lecteurs[$compte->id] = $compte;
@@ -66,17 +98,18 @@ final class DiffusionDesEnregistrements
         $regles = $lecteurs === [] ? [] : $this->regles->des($chapterIds);
         $arrivees = $this->arriveesUtiles($lecteurs, $regles);
 
-        $masques = [];
+        $motifs = [];
         foreach ($lecteurs as $id => $lecteur) {
-            $masques[$id] = [];
+            $motifs[$id] = [];
             foreach ($regles as $chapterId => $regle) {
-                if (! $this->voit($lecteur, $regle, $arrivees[$regle->classeId ?? 0][$id] ?? null)) {
-                    $masques[$id][] = $chapterId;
+                $motif = $this->motif($lecteur, $regle, $arrivees[$regle->classeId ?? 0][$id] ?? null);
+                if ($motif !== null) {
+                    $motifs[$id][$chapterId] = $motif;
                 }
             }
         }
 
-        return $masques;
+        return $motifs;
     }
 
     public function masque(Chapter $chapter, User $user): bool
@@ -105,16 +138,20 @@ final class DiffusionDesEnregistrements
             ? $this->arrivees->des([$user->id], $regle->classeId)[$user->id] ?? null
             : null;
 
-        return $this->voit($user, $regle, $arrivee);
+        return $this->motif($user, $regle, $arrivee) === null;
     }
 
-    private function voit(User $lecteur, RegleDEnregistrement $regle, ?string $arrivee): bool
+    /** Pourquoi ce lecteur ne voit pas l'enregistrement ; `null` : il le voit. */
+    private function motif(User $lecteur, RegleDEnregistrement $regle, ?string $arrivee): ?MotifDeMasquage
     {
         if ($this->voitTout($lecteur) || $regle->lanceur === $lecteur->id) {
-            return true;
+            return null;
+        }
+        if (! $regle->diffuse) {
+            return MotifDeMasquage::NonDiffuse;
         }
 
-        return $regle->diffuse && ($regle->reutilisable || $regle->presentLeJourDuCours($arrivee));
+        return $regle->reutilisable || $regle->presentLeJourDuCours($arrivee) ? null : MotifDeMasquage::ReserveAuxPresents;
     }
 
     private function voitTout(User $user): bool

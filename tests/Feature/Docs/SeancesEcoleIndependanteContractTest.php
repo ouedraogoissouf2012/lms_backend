@@ -10,6 +10,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Services\Seances\LocalSeanceCreator;
 use App\Services\Seances\LocalSeancesListReader;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\SeancesListReader;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -36,6 +37,11 @@ final class SeancesEcoleIndependanteContractTest extends TestCase
     private const ENSEIGNEMENT = '/lms/seances/my-teaching';
 
     private const MES_CLASSES = '/lms/seances/my-classes';
+
+    /** #1941 : les séances d'une plage, passées comprises. */
+    private const PLAGE = '/lms/seances';
+
+    private const NOVEMBRE = '?du=2026-11-01&au=2026-11-30';
 
     protected function setUp(): void
     {
@@ -91,7 +97,7 @@ final class SeancesEcoleIndependanteContractTest extends TestCase
     {
         $this->app->instance(LocalSeancesListReader::class, new class implements SeancesListReader
         {
-            public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
+            public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
             {
                 throw new QueryException('sqlite', 'select 1', [], new PDOException('database is locked'));
             }
@@ -140,5 +146,56 @@ final class SeancesEcoleIndependanteContractTest extends TestCase
         $this->assertMatchesOpenApiResponse($aVenir, self::A_VENIR, 'get');
         $this->assertMatchesOpenApiResponse($enseignement, self::ENSEIGNEMENT, 'get');
         $this->assertMatchesOpenApiResponse($mesClasses, self::MES_CLASSES, 'get');
+    }
+
+    // ───────────────────────── la plage (#1941)
+
+    /** Une séance passée, une à venir, et l'invitation du responsable lue par la gestion. */
+    public function test_200_la_plage_dans_une_ecole_creee_depuis_le_lms(): void
+    {
+        $ecole = $this->ecole();
+        $classe = $this->classe($ecole, '6e A');
+        $enseignant = $this->membre($ecole, 'enseignant');
+        foreach (['2026-11-03 09:30:00', '2026-11-12 09:30:00'] as $quand) {
+            app(LocalSeanceCreator::class)->create($enseignant, [
+                'titre' => 'Cours', 'date_seance' => $quand, 'matiere_nom' => 'Maths', 'classe_nom' => '6e A', 'classe_id' => $classe->id,
+            ]);
+        }
+
+        $plage = $this->asTenant($this->membre($ecole, 'coordinateur'))->getJson('/api'.self::PLAGE.self::NOVEMBRE)->assertOk();
+
+        $this->assertMatchesOpenApiResponse($plage, self::PLAGE, 'get');
+        $plage->assertJsonCount(2, 'data');
+        $this->assertOpenApiSchemaRefuseSans($plage, self::PLAGE, 'get', 'meta');
+    }
+
+    public function test_200_la_plage_dans_une_ecole_creee_depuis_klassci(): void
+    {
+        $ecole = $this->ecole(InstitutionMode::Klassci);
+        Seance::factory()->create(['institution_id' => $ecole->id, 'date_seance' => '2026-11-03 08:00:00']);
+        $coordinateur = $this->membre($ecole, 'coordinateur');
+        $coordinateur->forceFill(['klassci_token' => 'jeton-personnel'])->save();
+
+        $reponse = $this->asTenant($coordinateur)->getJson('/api'.self::PLAGE.self::NOVEMBRE)->assertOk()->assertJsonCount(1, 'data');
+
+        $this->assertMatchesOpenApiResponse($reponse, self::PLAGE, 'get');
+    }
+
+    public function test_422_une_plage_de_plus_de_92_jours(): void
+    {
+        $reponse = $this->asTenant($this->membre($this->ecole(), 'coordinateur'))
+            ->getJson('/api'.self::PLAGE.'?du=2026-08-01&au=2026-11-30')
+            ->assertUnprocessable();
+
+        $this->assertMatchesOpenApiResponse($reponse, self::PLAGE, 'get');
+    }
+
+    public function test_401_la_plage_sans_jeton_personnel_dans_une_ecole_creee_depuis_klassci(): void
+    {
+        $reponse = $this->asTenant($this->membre($this->ecole(InstitutionMode::Klassci), 'coordinateur'))
+            ->getJson('/api'.self::PLAGE.self::NOVEMBRE)
+            ->assertUnauthorized();
+
+        $this->assertMatchesOpenApiResponse($reponse, self::PLAGE, 'get');
     }
 }

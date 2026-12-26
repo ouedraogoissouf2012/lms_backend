@@ -49,7 +49,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class LocalTeacherMatieresReader implements TeacherMatieresReader
 {
     /**
-     * @return list<array{id: int, nom: string, coefficient: int, classes: list<array{id: int, nom: string}>, statistiques: array{nombre_lessons_publiees: int, nombre_lessons_brouillons: int, nombre_seances: null, nombre_evaluations: int}, source: string}>
+     * @return list<array{id: int, nom: string, coefficient: int|null, classes: list<array{id: int, nom: string}>, statistiques: array{nombre_lessons_publiees: int, nombre_lessons_brouillons: int, nombre_seances: null, nombre_evaluations: int}, source: string}>
      */
     public function getMatieresForUser(User $user): array
     {

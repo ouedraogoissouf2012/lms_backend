@@ -334,3 +334,16 @@ matière ne la voyait pas et ne pouvait pas la démarrer.
   gestion, `VisioActorAuthorization` (instance et requête) et les conflits d'horaire la lisent.
 - **Reprise** : la migration `2026_12_23_100000` donne leur responsable aux séances locales que la gestion a créées,
   sans toucher aux séances d'un enseignant, aux séances KLASSCI ni aux présences.
+
+## Amendement : les séances d'une plage (2026-12-26, #1941)
+
+La recette du 22/12 (SEA03) demandait les séances passées, avec ou sans visio, sur une plage explicite.
+
+- **Le port lit une plage** : `SeancesListReader::getInRangeForUser(User, PlageDeSeances, …)` remplace
+  `getUpcomingForUser(User, int $days, …)` (cinquième cas, ligne `upcoming`). `PlageDeSeances::aVenir(jours)` garde le
+  comportement d'`upcoming` (du jour à `jours` jours, sans les séances terminées) ; `PlageDeSeances::entre(du, au)` les
+  garde toutes. Les deux sources, KLASSCI et locale, sont inchangées par ailleurs ; KLASSCI lit l'emploi du temps sur la
+  plage.
+- **La route** : `GET /lms/seances?du=…&au=…`, mêmes rôles, filtres et carte qu'`upcoming` ; 92 jours d'écart au plus.
+- **L'invitation du responsable** : `enseignant.activation_en_attente`, booléen pour la gestion d'une école créée depuis
+  le LMS, `null` pour tout autre lecteur et dans une école KLASSCI.

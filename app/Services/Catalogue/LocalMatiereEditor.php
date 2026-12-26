@@ -21,7 +21,8 @@ use App\Models\User;
  *    contenu est à KLASSCI, la synchronisation l'écraserait (403, même motif) ;
  * 4. l'écriture, le code tranché par la base (`CodeDeMatiere`).
  *
- * Seuls les champs ENVOYÉS changent : un PATCH partiel garde le reste.
+ * Seuls les champs ENVOYÉS changent : un PATCH partiel garde le reste. Un coefficient ou un
+ * crédit envoyé nul l'EFFACE (#1909).
  */
 final class LocalMatiereEditor
 {
@@ -33,7 +34,7 @@ final class LocalMatiereEditor
     ) {}
 
     /**
-     * @param  array{libelle?: string, code?: string|null, description?: string|null, coefficient?: int, credit?: int, filiere_id?: int|null, niveau_id?: int|null}  $modifications
+     * @param  array{libelle?: string, code?: string|null, description?: string|null, coefficient?: int|null, credit?: int|null, filiere_id?: int|null, niveau_id?: int|null}  $modifications
      *
      * @throws BusinessException 403 école KLASSCI ou matière miroir, 404 hors de l'école.
      * @throws CodeDeMatiereDejaEmploye 422 sur `code`, déjà employé dans l'établissement.

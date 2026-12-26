@@ -116,6 +116,9 @@ final class SeancesLocalesVisibles
      * Chaque carte dit si CE lecteur peut la modifier (`can_be_edited`, #1121), à
      * la même source que la modification : le front n'a rien à déduire.
      *
+     * Et si le compte du responsable attend son activation (`enseignant.activation_en_attente`,
+     * #1941), lu dans la même requête que son nom ({@see self::invitation()}).
+     *
      * @param  Collection<int, Seance>  $lues
      * @return list<array<string, mixed>>
      */
@@ -124,7 +127,8 @@ final class SeancesLocalesVisibles
         $enseignants = User::query()
             ->where('institution_id', $institution)
             ->whereIn('id', $lues->map(static fn (Seance $s): ?int => ResponsableDeSeance::idDe($s))->filter()->unique()->values()->all())
-            ->pluck('name', 'id');
+            ->get(['id', 'name', 'activation_en_attente'])
+            ->keyBy('id');
 
         $classes = $this->classesDe($lues->pluck('classe_id')->filter()->unique()->values()->all(), $institution);
         $matieres = $this->matieresDe($lues->pluck('matiere_id')->filter()->unique()->values()->all(), $institution);
@@ -135,13 +139,22 @@ final class SeancesLocalesVisibles
             $classe = $seance->classe_id !== null ? ($classes[$seance->classe_id] ?? null) : null;
             $matiere = $seance->matiere_id !== null ? ($matieres[$seance->matiere_id] ?? null) : null;
 
-            return $this->projection->project($seance, SeanceIdentite::locale($seance, is_string($enseignant) ? $enseignant : null, $classe, $matiere))
+            return $this->projection->project($seance, SeanceIdentite::locale($seance, $enseignant?->name, self::invitation($enseignant, $lecteur), $classe, $matiere))
                 + [
                     'can_be_edited' => $this->modification->peutModifier($seance, $lecteur),
                     // front#719 : ce lecteur peut-il faire l'appel ? La porte de l'appel le dit.
                     'can_take_attendance' => $this->appel->peutSaisir($seance, $lecteur),
                 ];
         })->all());
+    }
+
+    /**
+     * #1941 : le compte du responsable attend-il son activation ? La gestion seule le lit : elle
+     * peut renvoyer le lien. `null` pour tout autre lecteur, et sans responsable de l'établissement.
+     */
+    private static function invitation(?User $responsable, User $lecteur): ?bool
+    {
+        return $responsable !== null && $lecteur->isManager() ? $responsable->activation_en_attente : null;
     }
 
     /**

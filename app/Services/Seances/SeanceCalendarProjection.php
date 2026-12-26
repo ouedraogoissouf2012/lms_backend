@@ -68,6 +68,8 @@ final class SeanceCalendarProjection
                 'id' => $identite->enseignantId,
                 'nom' => $identite->enseignantNom,
                 'prenom' => '',
+                // #1941 : le sens de `UserListPresenter` ; booléen pour la gestion d'une école autonome, sinon null.
+                'activation_en_attente' => $identite->enseignantActivationEnAttente,
             ],
             'visio' => $this->visioBlock($seance, $participantsCount),
             'statut' => $seance->visio_status ?? 'programme',

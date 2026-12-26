@@ -192,9 +192,9 @@ final class JoinVisioAccessTokenTest extends TestCase
     }
 
     /**
-     * #1918 : le droit d'enregistrer et le statut de modérateur sont deux questions. Le coordinateur modère
-     * (`moderator: "true"`) sans pouvoir enregistrer ; l'élève ne fait ni l'un ni l'autre. Le drapeau n'a qu'une
-     * source, celle de `recording/start` (LeDroitDEnregistrerSuitLaPermissionTest le prouve sous vrai jeton).
+     * #1918 : le droit d'enregistrer et le statut de modérateur sont deux questions. Le coordinateur qui a accordé
+     * sa Captation (#1926) modère (`moderator: "true"`) sans pouvoir enregistrer ; l'élève ne fait ni l'un ni
+     * l'autre. Le drapeau n'a qu'une source, celle de `recording/start` (LeDroitDEnregistrerSuitLaPermissionTest).
      */
     public function test_le_droit_expose_est_celui_de_start_et_non_le_statut_de_moderateur(): void
     {
@@ -204,7 +204,9 @@ final class JoinVisioAccessTokenTest extends TestCase
             if ($role === 'etudiant') {
                 $this->fakeEnrolledStudents([$email]);
             }
-            Sanctum::actingAs($this->user($role, $email));
+            $compte = $this->user($role, $email);
+            app(RecordingConsentGuard::class)->record($compte, $compte, ConsentPurpose::Capture, true);
+            Sanctum::actingAs($compte);
 
             $reponse = $this->postJson("/api/lms/seances/{$seance->id}/join")->assertOk();
             $claims = $this->claims((string) $reponse->json('data.visio_token'));

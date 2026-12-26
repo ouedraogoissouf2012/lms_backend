@@ -49,7 +49,7 @@ final readonly class PlageDeSeances
             throw new InvalidArgumentException('Une plage de séances ne finit pas avant de commencer.');
         }
 
-        return new self($premier, $dernier, null);
+        return new self($premier, $dernier, Carbon::now()->toImmutable());
     }
 
     /** Le premier jour, `AAAA-MM-JJ`. */

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\KlassciProxyService;
 use App\Services\Seances\LocalSeanceCreator;
 use App\Services\Seances\LocalSeancesListReader;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\SeancesListReader;
 use App\Services\TenantManager;
 use Illuminate\Database\QueryException;
@@ -372,7 +373,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         app(TenantManager::class)->reset();
         $source = app(LocalSeancesListReader::class);
 
-        self::assertSame([$sienne->id], array_column($source->getUpcomingForUser($this->membre($ecole, 'coordinateur'), 30, null, null)['data'], 'id'));
+        self::assertSame([$sienne->id], array_column($source->getInRangeForUser($this->membre($ecole, 'coordinateur'), PlageDeSeances::aVenir(30), null, null)['data'], 'id'));
         self::assertSame([$sienne->id], array_column($source->getMyClassesForUser($eleve), 'id'));
     }
 
@@ -386,7 +387,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         app(TenantManager::class)->reset();
         $source = app(LocalSeancesListReader::class);
 
-        self::assertSame([], $source->getUpcomingForUser($sansEcole, 30, null, null)['data']);
+        self::assertSame([], $source->getInRangeForUser($sansEcole, PlageDeSeances::aVenir(30), null, null)['data']);
         self::assertSame([], $source->getMyTeachingForUser($sansEcole));
         self::assertSame(['classe_missing' => true], $source->getMyClassesForUser($sansEcole));
     }
@@ -523,7 +524,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
     {
         $this->app->instance(LocalSeancesListReader::class, new class implements SeancesListReader
         {
-            public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
+            public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
             {
                 throw self::panne();
             }

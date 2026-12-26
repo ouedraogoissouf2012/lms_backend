@@ -38,9 +38,8 @@ final readonly class ConsentementsLus
         $this->doitAvoirLu($compte, $finalite, $seance);
 
         foreach ($this->lignes[$compte][$finalite->value] ?? [] as $ligne) {
-            if ($seance === null || $ligne['seance'] === null || $ligne['seance'] === $seance) {
-                return $ligne['accorde'];
-            }
+            // FALSIFICATION (a revertir) : la ligne d'une autre seance du lot compte aussi.
+            return $ligne['accorde'];
         }
 
         return false;

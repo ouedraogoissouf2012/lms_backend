@@ -20,9 +20,14 @@ use Illuminate\Support\Facades\DB;
  * - Les chapitres : ceux des leçons PUBLIÉES de la classe (`lessons.classe_id`, la règle de lecture
  *   des élèves, `LessonReadScope`), publiées depuis au moins 7 jours : un chapitre d'hier n'est pas
  *   encore un retard. Un chapitre ou une leçon supprimés ne comptent pas.
- * - Ouvert : une ligne `chapter_progress` existe pour l'élève. Elle n'est écrite qu'au premier
- *   temps enregistré sur le chapitre, ou à sa fin (`ChapterTimeRecorder`) : un chapitre affiché
- *   sans aucun temps enregistré compte comme non ouvert (déclaré).
+ * - Ouvert : une ligne `chapter_progress` existe pour l'élève ; la règle lit son existence, jamais
+ *   son temps. Depuis #913 D1 (frontend_lms#950, en production le 26/12/2026 à 19:29Z), l'écran écrit
+ *   l'ouverture dès l'affichage du chapitre (`POST /chapters/{id}/time` à 0 s, une fois par chapitre)
+ *   et `ChapterTimeRecorder::record()` crée la ligne même à 0 s : un chapitre affiché, même brièvement,
+ *   compte comme ouvert. Règle figée par `UnChapitreAfficheEstOuvertTest` (#1968).
+ * - Limite historique (déclarée, #1968) : avant cette date, la ligne n'était écrite qu'au premier
+ *   temps enregistré ou à la fin du chapitre. Un chapitre affiché avant le 26/12/2026 à 19:29Z sans
+ *   aucun temps enregistré reste compté comme non ouvert : aucune trace ne permet de le reconstituer.
  * - #1917 : un enregistrement que l'élève ne voit pas ne compte pas pour lui (Diffusion refusée, ou
  *   Réutilisation refusée et élève arrivé après le cours) : il ne peut pas l'ouvrir. Le total est donc
  *   PAR élève.

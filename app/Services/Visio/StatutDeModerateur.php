@@ -39,8 +39,7 @@ final class StatutDeModerateur
         }
 
         return $this->autorisation->teacherOwns($seance, $compte)
-            || $this->consents->grantedAt($compte, ConsentPurpose::Capture, $seance)
-            || $compte->isManager();
+            || $this->consents->grantedAt($compte, ConsentPurpose::Capture, $seance);
     }
 
     /** La gestion qui modère par sa Captation : celle qui peut parler pendant l'enregistrement (#1926). */

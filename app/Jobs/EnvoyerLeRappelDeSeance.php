@@ -61,8 +61,7 @@ final class EnvoyerLeRappelDeSeance implements ShouldQueue
         $compte = User::query()->withoutGlobalScope('institution')->where('institution_id', $envoi->institution_id)->find($envoi->user_id);
         $ecole = Institution::query()->find($envoi->institution_id);
 
-        // SONDE (falsification, a revertir) : la regle n'est plus relue a l'envoi tant que la seance existe.
-        $motif = $seance instanceof Seance ? null : $regle->pourLEnvoi($envoi, $seance, $compte, $ecole, CarbonImmutable::now());
+        $motif = $regle->pourLEnvoi($envoi, $seance, $compte, $ecole, CarbonImmutable::now());
         if ($motif !== null || ! $seance instanceof Seance || ! $compte instanceof User || ! $ecole instanceof Institution) {
             $envoi->trancher(EtatDuRappel::Abandonne, $motif ?? MotifDuRappel::SeanceAnnulee);
 

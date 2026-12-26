@@ -621,6 +621,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
             'titre' => $seance->titre,
             // #1668 : le type de la ligne, ou null (`TypeDeSeanceTest`).
             'type_seance' => $seance->type_seance?->value,
+            // #913 : faux sans mention contraire (`SeanceFacultativeTest`).
+            'facultative' => false,
             'date_seance' => $debut->format('Y-m-d'),
             'date_debut' => $debut->toISOString(),
             'date_fin' => $fin->toISOString(),

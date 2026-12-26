@@ -91,6 +91,20 @@ final class DetailLuEnBaseTest extends TestCase
             ->assertJsonPath('data.seance.type_seance', 'cm');
     }
 
+    /**
+     * #913 : une séance d'une école KLASSCI n'est jamais facultative, même lue sur une ligne
+     * qui le dirait (école basculée de l'autonomie vers KLASSCI).
+     */
+    public function test_le_detail_d_une_ecole_klassci_n_est_jamais_facultatif(): void
+    {
+        $this->seance(['facultative' => true]);
+        $eleve = $this->eleve();
+        $this->inscrire($eleve, $this->classe, 'actif');
+
+        $this->asTenant($eleve)->getJson($this->url(self::SEANCE))->assertOk()
+            ->assertJsonPath('data.seance.facultative', false);
+    }
+
     public function test_un_eleve_connu_par_le_miroir_de_sa_classe_lit_le_detail(): void
     {
         $this->seance();

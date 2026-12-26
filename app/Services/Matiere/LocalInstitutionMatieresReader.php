@@ -54,7 +54,7 @@ final class LocalInstitutionMatieresReader implements InstitutionMatieresReader
 {
     /**
      * @param  array<string, mixed>  $filtres
-     * @return array{success: true, data: list<array{id: int, nom: string, code: string|null, description: string|null, coefficient: int, classes: list<array{id: int, nom: string}>, source: string}>}
+     * @return array{success: true, data: list<array{id: int, nom: string, code: string|null, description: string|null, coefficient: int|null, classes: list<array{id: int, nom: string}>, source: string}>}
      */
     public function list(User $user, array $filtres): array
     {

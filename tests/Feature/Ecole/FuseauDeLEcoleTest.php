@@ -44,7 +44,7 @@ final class FuseauDeLEcoleTest extends TestCase
     public function test_l_admin_lit_gmt_par_defaut_puis_regle_gmt_plus_un_sans_perdre_ses_autres_reglages(InstitutionMode $volet): void
     {
         $ecole = $this->ecole($volet);
-        $ecole->forceFill(['settings' => ['seuil_reussite' => 12, 'rappels' => ['actif' => false]]])->save();
+        $ecole->forceFill(['settings' => ['seuil_reussite' => 12, 'rappels' => ['actifs' => false]]])->save();
         $admin = $this->membre($ecole, $volet === InstitutionMode::Klassci ? 'superAdmin' : 'admin');
 
         $this->lire($admin)->assertOk()->assertJsonPath('data', ['zone' => 'Africa/Abidjan']);
@@ -52,7 +52,7 @@ final class FuseauDeLEcoleTest extends TestCase
         $this->lire($admin)->assertOk()->assertJsonPath('data', ['zone' => 'Africa/Lagos']);
 
         self::assertEquals(
-            ['seuil_reussite' => 12, 'rappels' => ['actif' => false], 'fuseau' => ['zone' => 'Africa/Lagos']],
+            ['seuil_reussite' => 12, 'rappels' => ['actifs' => false], 'fuseau' => ['zone' => 'Africa/Lagos']],
             Institution::query()->findOrFail($ecole->id)->settings,
         );
         $journal = AuditLog::query()->where('action', 'fuseau_settings_updated')->sole();

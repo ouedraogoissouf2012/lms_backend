@@ -15,6 +15,10 @@ use App\Services\Ecole\SectionDeReglages;
  *
  * Le défaut est celui de la maquette validée (25/12) : actifs, la veille et 15 min avant, aux apprenants et à
  * l'enseignant, séances facultatives comprises. Les envois (R6) le liront ; jusque-là, aucun courriel ne part.
+ *
+ * L'interrupteur de l'école s'écrit `actifs` (« rappels actifs »), jamais `actif` : ce littéral est réservé au statut
+ * du pivot `classe_etudiant` (garde #896). Les oui/non se lisent par leur liste, jamais par un littéral de rôle passé
+ * en argument (garde #1198 : `enseignant` est aussi un rôle).
  */
 final readonly class ReglagesDesRappels implements SectionDeReglages
 {
@@ -27,7 +31,7 @@ final readonly class ReglagesDesRappels implements SectionDeReglages
     public const SECONDS = [60, 30, 15, 0];
 
     /** Les oui/non, avec leur défaut. */
-    private const OUI_NON = ['actif' => true, 'apprenants' => true, 'enseignant' => true, 'facultatives' => true];
+    private const OUI_NON = ['actifs' => true, 'apprenants' => true, 'enseignant' => true, 'facultatives' => true];
 
     /** Les délais : leur liste fermée et leur défaut. */
     private const DELAIS = [
@@ -36,7 +40,7 @@ final readonly class ReglagesDesRappels implements SectionDeReglages
     ];
 
     private function __construct(
-        public bool $actif,
+        public bool $actifs,
         public int $premierRappelMinutes,
         public int $secondRappelMinutes,
         public bool $apprenants,
@@ -57,14 +61,18 @@ final readonly class ReglagesDesRappels implements SectionDeReglages
     public static function depuis(mixed $stockes): self
     {
         $lu = is_array($stockes) ? $stockes : [];
+        $ouiNon = [];
+        foreach (array_keys(self::OUI_NON) as $cle) {
+            $ouiNon[$cle] = self::ouiNon($lu, $cle);
+        }
 
         return new self(
-            self::ouiNon($lu, 'actif'),
+            $ouiNon['actifs'],
             self::delai($lu, 'premier_rappel_minutes'),
             self::delai($lu, 'second_rappel_minutes'),
-            self::ouiNon($lu, 'apprenants'),
-            self::ouiNon($lu, 'enseignant'),
-            self::ouiNon($lu, 'facultatives'),
+            $ouiNon['apprenants'],
+            $ouiNon['enseignant'],
+            $ouiNon['facultatives'],
         );
     }
 
@@ -99,11 +107,11 @@ final readonly class ReglagesDesRappels implements SectionDeReglages
         return $saisis;
     }
 
-    /** @return array{actif: bool, premier_rappel_minutes: int, second_rappel_minutes: int, apprenants: bool, enseignant: bool, facultatives: bool} */
+    /** @return array{actifs: bool, premier_rappel_minutes: int, second_rappel_minutes: int, apprenants: bool, enseignant: bool, facultatives: bool} */
     public function enTableau(): array
     {
         return [
-            'actif' => $this->actif,
+            'actifs' => $this->actifs,
             'premier_rappel_minutes' => $this->premierRappelMinutes,
             'second_rappel_minutes' => $this->secondRappelMinutes,
             'apprenants' => $this->apprenants,

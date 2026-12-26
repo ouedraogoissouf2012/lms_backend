@@ -36,12 +36,12 @@ final class ReglagesDesRappelsTest extends TestCase
 
     /** La maquette validée (25/12) : la veille et 15 min avant, aux apprenants et à l'enseignant, facultatives comprises. */
     private const DEFAUT = [
-        'actif' => true, 'premier_rappel_minutes' => 1440, 'second_rappel_minutes' => 15,
+        'actifs' => true, 'premier_rappel_minutes' => 1440, 'second_rappel_minutes' => 15,
         'apprenants' => true, 'enseignant' => true, 'facultatives' => true,
     ];
 
     private const REGLES = [
-        'actif' => true, 'premier_rappel_minutes' => 720, 'second_rappel_minutes' => 0,
+        'actifs' => true, 'premier_rappel_minutes' => 720, 'second_rappel_minutes' => 0,
         'apprenants' => true, 'enseignant' => false, 'facultatives' => false,
     ];
 
@@ -83,7 +83,7 @@ final class ReglagesDesRappelsTest extends TestCase
             ['premier_rappel_minutes' => 600] + self::REGLES,
             ['second_rappel_minutes' => 45] + self::REGLES,
             ['premier_rappel_minutes' => 60] + self::REGLES,
-            ['actif' => 'oui'] + self::REGLES,
+            ['actifs' => 'oui'] + self::REGLES,
             array_diff_key(self::REGLES, ['facultatives' => true]),
             [],
         ];
@@ -100,13 +100,13 @@ final class ReglagesDesRappelsTest extends TestCase
     {
         $ecole = $this->ecole();
         $ecole->forceFill(['settings' => ['rappels' => [
-            'actif' => 'oui', 'premier_rappel_minutes' => 999, 'second_rappel_minutes' => 30,
+            'actifs' => 'oui', 'premier_rappel_minutes' => 999, 'second_rappel_minutes' => 30,
             // 0 n'est pas un booléen : il ne vaut pas « non », il retombe sur le défaut (oui).
             'apprenants' => false, 'enseignant' => 0, 'facultatives' => false,
         ]]])->save();
 
         $this->lire($this->membre($ecole, 'admin'))->assertOk()->assertJsonPath('data', [
-            'actif' => true, 'premier_rappel_minutes' => 1440, 'second_rappel_minutes' => 30,
+            'actifs' => true, 'premier_rappel_minutes' => 1440, 'second_rappel_minutes' => 30,
             'apprenants' => false, 'enseignant' => true, 'facultatives' => false,
         ]);
     }

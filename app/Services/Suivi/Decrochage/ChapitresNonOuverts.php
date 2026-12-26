@@ -93,8 +93,6 @@ final class ChapitresNonOuverts
         $lignes = DB::table('chapter_progress')
             ->whereIn('chapter_id', $chapitres)
             ->whereIn('user_id', $eleves->map(static fn (User $eleve): int => $eleve->id)->all())
-            // FALSIFICATION (a revertir) : les lignes a 0 s, ecrites des l affichage, ne comptent plus.
-            ->where('time_spent_seconds', '>', 0)
             ->distinct()
             ->get(['user_id', 'chapter_id']);
 

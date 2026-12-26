@@ -189,12 +189,14 @@ components:
           type: integer
           minimum: 1
           maximum: 20
-          default: 1
+          nullable: true
+          description: "#1909 : FACULTATIF. Absent, nul ou vide : la matiere n en porte aucun (`null`), jamais un 1 invente. Sans coefficient, elle pese le neutre (1) dans une moyenne."
         credit:
           type: integer
           minimum: 1
           maximum: 60
-          default: 1
+          nullable: true
+          description: "#1909 : FACULTATIF. Absent, nul ou vide : la matiere n en porte aucun (`null`)."
         filiere_id:
           type: integer
           minimum: 1
@@ -226,10 +228,14 @@ components:
           type: integer
           minimum: 1
           maximum: 20
+          nullable: true
+          description: "#1909 : nul ou vide EFFACE le coefficient."
         credit:
           type: integer
           minimum: 1
           maximum: 60
+          nullable: true
+          description: "#1909 : nul ou vide EFFACE le credit."
         filiere_id:
           type: integer
           minimum: 1
@@ -263,8 +269,12 @@ components:
               nullable: true
             coefficient:
               type: integer
+              nullable: true
+              description: "#1909 : `null` quand la matiere n en porte aucun, jamais un 1 invente."
             credit:
               type: integer
+              nullable: true
+              description: "#1909 : `null` quand la matiere n en porte aucun."
             filiere:
               $ref: '#/components/schemas/StructureRattachee'
             niveau:
@@ -2162,8 +2172,12 @@ components:
               nullable: true
             coefficient:
               type: integer
+              nullable: true
+              description: "#1909 : `null` quand la matiere n en porte aucun."
             credit:
               type: integer
+              nullable: true
+              description: "#1909 : `null` quand la matiere n en porte aucun."
 
     # Les listes de seances de l'utilisateur (lot 3d).
     SeancesAVenir:
@@ -6338,7 +6352,7 @@ components:
                 nullable: true
               coefficient:
                 type: number
-                description: "Coefficient de la matiere dans la classe : il pondere la moyenne generale."
+                description: "Le POIDS applique a la matiere dans la classe, qui pondere la moyenne generale : son coefficient de classe, a defaut celui de la matiere, a defaut 1 (le neutre, #1676). Une matiere sans coefficient (#1909) y vaut donc 1 : c est le poids du calcul, pas une valeur stockee."
         eleves:
           type: array
           items:
@@ -19466,8 +19480,10 @@ paths:
         identifiant KLASSCI ferait entrer la matiere dans les correspondances
         par `whereIn('klassci_id', ...)`, ou elle n a rien a faire.
 
-        `coefficient` et `credit` valent 1 par defaut : une matiere se cree
-        souvent avant d etre ponderee.
+        `coefficient` et `credit` sont FACULTATIFS (#1909) : une matiere se
+        cree souvent avant d etre ponderee. Absents ou effaces, ils restent
+        `null`, jamais un 1 invente ; sans coefficient, la matiere pese le
+        neutre (1) dans une moyenne. Une valeur donnee garde ses bornes.
       security:
         - sanctum: []
       requestBody:

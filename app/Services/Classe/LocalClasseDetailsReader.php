@@ -209,7 +209,7 @@ final class LocalClasseDetailsReader implements ClasseDetailsReader, ClasseEtudi
      * celui que la classe lui donne (`classe_matiere.coefficient`), nul quand la
      * classe n'en fixe aucun et que celui de la matière s'applique.
      *
-     * @return list<array{id: int, nom: string, code: string|null, coefficient: int, coefficient_classe: int|null, enseignants: list<array{id: int, nom: string}>}>
+     * @return list<array{id: int, nom: string, code: string|null, coefficient: int|null, coefficient_classe: int|null, enseignants: list<array{id: int, nom: string}>}>
      */
     private function programme(Classe $classe): array
     {

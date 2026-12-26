@@ -77,7 +77,7 @@ final class CodeDeMatiereGenere
             $rang++;
         }
 
-        return self::candidat($prefixe, 1);
+        return self::candidat($prefixe, $rang);
     }
 
     /**

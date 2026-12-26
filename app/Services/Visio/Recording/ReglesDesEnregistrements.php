@@ -173,11 +173,9 @@ final class ReglesDesEnregistrements
     private function joursPrevus(array $recordings): array
     {
         $jours = [];
-        // FALSIFICATION (a revertir) : une lecture du jour par enregistrement, le N+1 d'avant F1.
-        foreach ($recordings as $recording) {
-            $prevu = DB::table('seances')->where('id', $recording->seance_id)->value('date_seance');
+        foreach (DB::table('seances')->whereIn('id', self::seances($recordings))->pluck('date_seance', 'id') as $seance => $prevu) {
             if (is_string($prevu) && strlen($prevu) >= 10) {
-                $jours[(int) $recording->seance_id] = substr($prevu, 0, 10);
+                $jours[(int) $seance] = substr($prevu, 0, 10);
             }
         }
 

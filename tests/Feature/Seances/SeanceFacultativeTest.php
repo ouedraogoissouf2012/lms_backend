@@ -111,7 +111,7 @@ final class SeanceFacultativeTest extends TestCase
         $liste = $this->asTenant($apprenant)->getJson('/api/lms/seances/upcoming?days=7')->assertOk();
         $this->assertSame([true, false], array_column($liste->json('data'), 'facultative'));
 
-        $this->asTenant($apprenant)->getJson('/api/lms/seances/'.$facultative->id)
+        $this->asTenant($apprenant)->getJson('/api/lms/seances/'.$facultative->id.'/details')
             ->assertOk()
             ->assertJsonPath('data.seance.facultative', true);
     }

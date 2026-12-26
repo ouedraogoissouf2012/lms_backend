@@ -29,6 +29,8 @@ use Illuminate\Database\ConnectionInterface;
  * Une école autonome venue de KLASSCI garde des séances KLASSCI : elles se
  * modifient comme les autres, l'école ne dépend plus de KLASSCI.
  *
+ * #913 : la séance se rend facultative, ou obligatoire, de la même façon.
+ *
  * #1668 : le type et la fin se modifient aussi. Un changement de début, de fin ou de
  * classe est refusé s'il fait chevaucher la séance ({@see ConflitsDHoraire}) ; la séance
  * ne se gêne pas elle-même. Son enseignant est son responsable, à défaut son auteur
@@ -133,6 +135,11 @@ final class LocalModificationDeSeance implements ModificationDeSeance
                 $valeur = $champs[$instant];
                 $attributs[$instant] = is_string($valeur) && $valeur !== '' ? $this->attributs->instant($valeur) : null;
             }
+        }
+
+        // #913 : absent, le drapeau garde sa valeur ; la règle `boolean` admet aussi 0, 1, "0", "1".
+        if (array_key_exists('facultative', $champs)) {
+            $attributs['facultative'] = filter_var($champs['facultative'], FILTER_VALIDATE_BOOLEAN);
         }
 
         if (array_key_exists('classe_id', $champs)) {

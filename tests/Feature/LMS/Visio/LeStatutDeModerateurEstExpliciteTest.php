@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LMS\Visio;
 
+use App\Enums\ConsentPurpose;
 use App\Models\Classe;
 use App\Models\Institution;
 use App\Models\User;
+use App\Services\Visio\Recording\RecordingConsentGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -19,13 +21,18 @@ use Tests\Concerns\BuildsVisioSeance;
 use Tests\TestCase;
 
 /**
- * front#903 — `is_moderator` dit au client s'il modère la salle, sans le déduire du droit d'enregistrer.
+ * front#903, lms#1926 — `is_moderator` dit au client s'il modère la salle, de la SEULE source du claim
+ * `context.user.moderator` du jeton (`StatutDeModerateur`).
  *
- * Le front lisait `can_manage_recording` comme « je suis modérateur ». Depuis #1918, ce drapeau suit
- * `recording/start` : il vaut faux pour le coordinateur et l'admin, qui restent pourtant modérateurs. Le
- * drapeau explicite a la source du claim `context.user.moderator` (`VisioActorAuthorization::canManage`),
- * dans les deux branches de l'entrée : jeton émis, et Jitsi non configuré. Deux volets (école KLASSCI, école
- * autonome), sous vrai jeton porteur (`asTenant`).
+ * #1926 (décision du user, 24/12) : la gestion est traitée comme un apprenant. Sans Captation, un coordinateur ou un
+ * admin entre en `member` ; la modération des micros que le client de l'enseignant active pendant l'enregistrement
+ * le coupe alors comme un apprenant (un modérateur, lui, se rallume toujours : jicofo, JitsiMeetConferenceImpl.java
+ * :1647). Avec sa Captation, il modère et peut parler. L'enseignant propriétaire modère, consentement ou non ;
+ * l'élève ne modère jamais.
+ *
+ * LIMITE DÉCLARÉE : la Captation est lue à l'entrée (`join`) ; un changement en cours de séance prend effet à l'entrée
+ * suivante. Deux volets (école KLASSCI, école autonome), vrai jeton porteur (`asTenant`), les deux branches de
+ * l'entrée (jeton émis, Jitsi non configuré).
  */
 final class LeStatutDeModerateurEstExpliciteTest extends TestCase
 {
@@ -48,22 +55,25 @@ final class LeStatutDeModerateurEstExpliciteTest extends TestCase
         Config::set('services.visio.jitsi.domain', 'visio.klassci.test');
     }
 
-    /** @return iterable<string, array{0: bool, 1: string, 2: bool}> */
+    /** @return iterable<string, array{0: bool, 1: string, 2: bool, 3: bool}> */
     public static function entrants(): iterable
     {
         foreach ([false => 'école KLASSCI', true => 'école autonome'] as $autonome => $volet) {
-            yield "enseignant propriétaire, {$volet}" => [(bool) $autonome, 'enseignant', true];
-            yield "coordinateur, {$volet}" => [(bool) $autonome, 'coordinateur', true];
-            yield "admin, {$volet}" => [(bool) $autonome, 'admin', true];
-            yield "élève inscrit, {$volet}" => [(bool) $autonome, 'eleve', false];
+            $autonome = (bool) $autonome;
+            yield "enseignant propriétaire sans Captation, {$volet}" => [$autonome, 'enseignant', false, true];
+            yield "coordinateur avec Captation, {$volet}" => [$autonome, 'coordinateur', true, true];
+            yield "coordinateur sans Captation, {$volet}" => [$autonome, 'coordinateur', false, false];
+            yield "admin avec Captation, {$volet}" => [$autonome, 'admin', true, true];
+            yield "admin sans Captation, {$volet}" => [$autonome, 'admin', false, false];
+            yield "élève inscrit avec Captation, {$volet}" => [$autonome, 'eleve', true, false];
         }
     }
 
     /** Jeton émis : le statut rendu au client est exactement le claim que prosody lit. */
     #[DataProvider('entrants')]
-    public function test_le_statut_rendu_est_le_claim_du_jeton(bool $autonome, string $entrant, bool $modere): void
+    public function test_le_statut_rendu_est_le_claim_du_jeton(bool $autonome, string $entrant, bool $captation, bool $modere): void
     {
-        $reponse = $this->entrer($autonome, $entrant)->assertOk()->assertJsonPath('data.visio_token_available', true);
+        $reponse = $this->entrer($autonome, $entrant, $captation)->assertOk()->assertJsonPath('data.visio_token_available', true);
 
         self::assertSame($modere, $reponse->json('data.is_moderator'), 'statut rendu au client');
         self::assertSame($modere ? 'true' : 'false', $this->claimModerateur((string) $reponse->json('data.visio_token')), 'claim du jeton');
@@ -71,33 +81,43 @@ final class LeStatutDeModerateurEstExpliciteTest extends TestCase
 
     /** Jitsi non configuré : aucun jeton, mais le même statut, de la même source. */
     #[DataProvider('entrants')]
-    public function test_sans_jeton_le_statut_garde_sa_source(bool $autonome, string $entrant, bool $modere): void
+    public function test_sans_jeton_le_statut_garde_sa_source(bool $autonome, string $entrant, bool $captation, bool $modere): void
     {
         Config::set('services.visio.jitsi.app_secret', null);
 
-        $reponse = $this->entrer($autonome, $entrant)->assertOk()
+        $reponse = $this->entrer($autonome, $entrant, $captation)->assertOk()
             ->assertJsonPath('data.visio_token', null)
             ->assertJsonPath('data.visio_token_available', false);
 
         self::assertSame($modere, $reponse->json('data.is_moderator'));
     }
 
-    /** Deux questions, deux drapeaux : la gestion modère la salle sans pouvoir lancer l'enregistrement (#1918). */
-    public function test_le_coordinateur_modere_sans_droit_d_enregistrer(): void
+    /** Deux questions, deux drapeaux : la gestion qui a consenti modère sans pouvoir lancer l'enregistrement (#1918). */
+    public function test_le_coordinateur_avec_captation_modere_sans_droit_d_enregistrer(): void
     {
-        $reponse = $this->entrer(false, 'coordinateur')->assertOk();
+        $reponse = $this->entrer(false, 'coordinateur', true)->assertOk();
 
         self::assertTrue($reponse->json('data.is_moderator'));
         self::assertFalse($reponse->json('data.can_manage_recording'));
     }
 
+    /** La dernière décision fait foi : une Captation accordée puis retirée ne fait plus modérateur. */
+    public function test_une_captation_retiree_ne_fait_plus_moderateur(): void
+    {
+        $reponse = $this->entrer(true, 'coordinateur', true, retiree: true)->assertOk();
+
+        self::assertFalse($reponse->json('data.is_moderator'));
+        self::assertSame('false', $this->claimModerateur((string) $reponse->json('data.visio_token')));
+    }
+
     /**
-     * La séance et le compte qui y entre. École KLASSCI : la séance porte la classe et l'enseignant KLASSCI.
-     * École autonome : la séance porte sa classe locale, et son auteur en est l'enseignant.
+     * La séance et le compte qui y entre, sa Captation déposée comme la fenêtre le fait (`POST /visio/consent`, sans
+     * séance). École KLASSCI : la séance porte la classe et l'enseignant KLASSCI. École autonome : la séance porte sa
+     * classe locale, et son auteur en est l'enseignant.
      *
      * @return TestResponse<Response>
      */
-    private function entrer(bool $autonome, string $entrant): TestResponse
+    private function entrer(bool $autonome, string $entrant, bool $captation, bool $retiree = false): TestResponse
     {
         $ecole = $this->ecole($autonome);
         $classe = Classe::factory()->create([
@@ -112,8 +132,17 @@ final class LeStatutDeModerateurEstExpliciteTest extends TestCase
             'eleve' => $this->eleveDe($ecole, $classe),
             default => $this->compte($ecole, $entrant),
         };
+        $this->consentir($compte, $captation);
+        if ($retiree) {
+            $this->consentir($compte, false);
+        }
 
         return $this->asTenant($compte)->postJson("/api/lms/seances/{$seance->id}/join");
+    }
+
+    private function consentir(User $compte, bool $captation): void
+    {
+        app(RecordingConsentGuard::class)->record($compte, $compte, ConsentPurpose::Capture, $captation, null, ['origine' => 'test-1926']);
     }
 
     private function eleveDe(Institution $ecole, Classe $classe): User

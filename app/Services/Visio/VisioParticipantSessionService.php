@@ -10,6 +10,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Services\Seances\FenetreVisio;
 use App\Services\Seances\Mutations\ParticipantValidationService;
+use App\Services\Visio\Recording\GestionIntervenante;
 use App\Services\Visio\Recording\SeanceRecordingAccessService;
 use App\Support\Logging\CaughtExceptionLog;
 use Illuminate\Http\Request;
@@ -42,9 +43,10 @@ final class VisioParticipantSessionService
         private readonly AttendanceLifecycleService $lifecycle,
         private readonly ParticipantValidationService $participantValidation,
         private readonly VisioAccessTokenIssuer $tokenIssuer,
-        private readonly VisioActorAuthorization $actorAuthorization,
+        private readonly StatutDeModerateur $statut,
         private readonly CaughtExceptionLog $journal,
         private readonly SeanceRecordingAccessService $enregistrements,
+        private readonly GestionIntervenante $gestion,
     ) {}
 
     /**
@@ -87,6 +89,7 @@ final class VisioParticipantSessionService
             // Enregistrer la participation pour tous les rôles
             // Étudiants, enseignants et coordinateurs peuvent rejoindre la visio
             $attendance = $this->lifecycle->record($visio, $user, $request, $isObserver);
+            $this->gestion->aLEntree($visio, $user); // #1926 : la gestion avec Captation, pendant l'enregistrement
 
             $roleLabel = match ($user->asRoleEnum()) {
                 Role::Coordinateur => 'Coordinateur (observateur)',
@@ -240,12 +243,11 @@ final class VisioParticipantSessionService
     {
         $room = $visio->visio_room_id;
 
-        // Deux questions, chacune a SA source (#1918). Moderer la salle : la gestion de l'ecole ou
-        // l'enseignant proprietaire (canManage). Lancer l'enregistrement : ce que recording/start
-        // accorde (canControl, l'enseignant proprietaire). Le drapeau recopiait le statut de
-        // moderateur : un coordinateur voyait « Enregistrer le cours », puis recevait un 403. Le client recoit
-        // les deux reponses a part (front#903) : `is_moderator` est le claim `moderator` du jeton, meme source.
-        $peutGerer = $this->actorAuthorization->canManage($visio, $user);
+        // Deux questions, chacune a SA source (#1918). Moderer la salle : StatutDeModerateur, l'enseignant
+        // proprietaire ou la gestion qui a accorde sa Captation (#1926). Lancer l'enregistrement : ce que
+        // recording/start accorde (canControl, l'enseignant proprietaire). Le client recoit les deux reponses
+        // a part (front#903) : `is_moderator` est le claim `moderator` du jeton, meme valeur.
+        $peutGerer = $this->statut->modere($visio, $user);
         $peutEnregistrer = $this->enregistrements->canControl($visio, $user);
 
         if (! $this->tokenIssuer->isConfigured() || ! is_string($room) || $room === '') {

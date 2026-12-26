@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LMS\Visio;
 
+use App\Enums\ConsentPurpose;
 use App\Models\Institution;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Visio\Recording\RecordingConsentGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -71,14 +73,15 @@ final class RoleDansLaSalleEcoleAutonomeTest extends TestCase
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('coordinator')), true, false);
+        // #1926 : la gestion modère avec sa Captation (sans elle, `member` : LeStatutDeModerateurEstExpliciteTest).
+        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->avecCaptation($this->compte('coordinator'))), true, false);
     }
 
     public function test_un_admin_de_l_ecole_entre_moderateur(): void
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->compte('admin')), true, false);
+        $this->assertRoleDansLaSalle($this->rejoindre($seance, $this->avecCaptation($this->compte('admin'))), true, false);
     }
 
     public function test_un_enseignant_qui_n_est_pas_l_auteur_n_obtient_aucun_jeton(): void
@@ -99,6 +102,14 @@ final class RoleDansLaSalleEcoleAutonomeTest extends TestCase
         $reponse = $this->rejoindre($seance, $this->compte('coordinator', $autreEcole))->assertNotFound();
 
         self::assertNull($reponse->json('data.visio_token'));
+    }
+
+    /** #1926 : la Captation déposée comme la fenêtre le fait (`POST /visio/consent`, sans séance). */
+    private function avecCaptation(User $compte): User
+    {
+        app(RecordingConsentGuard::class)->record($compte, $compte, ConsentPurpose::Capture, true, null, ['origine' => 'test-1926']);
+
+        return $compte;
     }
 
     /** @return TestResponse<Response> */

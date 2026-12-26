@@ -58,9 +58,10 @@ final class VisioJoinContractTest extends TestCase
     {
         yield 'élève inscrit' => ['eleve', false, false];
         yield 'enseignant de la séance' => ['enseignant', true, true];
-        // #1918 : la gestion modère la salle, mais seul l'enseignant de la séance lance l'enregistrement.
-        yield 'coordinateur, en observateur' => ['coordinateur', false, true];
-        yield 'admin' => ['admin', false, true];
+        // #1918 : seul l'enseignant de la séance lance l'enregistrement. #1926 : la gestion ne modère qu'avec sa
+        // Captation (LeStatutDeModerateurEstExpliciteTest) ; ici, sans consentement, elle entre en `member`.
+        yield 'coordinateur, en observateur' => ['coordinateur', false, false];
+        yield 'admin' => ['admin', false, false];
     }
 
     /** front#903 : le statut de modérateur est rendu à part, distinct du droit d'enregistrer. */
@@ -105,7 +106,7 @@ final class VisioJoinContractTest extends TestCase
         yield 'séance sans salon' => [true, false];
     }
 
-    /** La présence est enregistrée, la clé est nulle et le client en est averti ; le statut de modérateur reste dit. */
+    /** La présence est enregistrée, la clé est nulle et le client en est averti ; le statut reste dit (#1926 : sans Captation, faux). */
     #[DataProvider('sansCle')]
     public function test_200_sans_cle(bool $jitsiConfigure, bool $avecSalon): void
     {
@@ -119,7 +120,7 @@ final class VisioJoinContractTest extends TestCase
 
         $this->assertMatchesOpenApiResponse($reponse, self::CHEMIN, 'post');
         $reponse->assertJsonPath('data.visio_token', null)->assertJsonPath('data.visio_token_available', false)
-            ->assertJsonPath('data.is_moderator', true);
+            ->assertJsonPath('data.is_moderator', false);
     }
 
     /** Séance sans identifiant KLASSCI (état fabriqué) : l'enseignant auteur entre. */

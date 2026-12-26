@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Classe;
 
 use App\Enums\ClasseEtudiantStatut;
+use App\Http\Presenters\ElementDeStructureEnVue;
 use App\Http\Presenters\StatutEtRattachementDeClasse;
 use App\Models\Classe;
 use App\Models\Matiere;
@@ -124,6 +125,8 @@ final class LocalClasseDetailsReader implements ClasseDetailsReader, ClasseEtudi
                     'code' => $classe->code,
                     // #1957 : le statut et le rattachement que la liste rend pour la même classe.
                     ...StatutEtRattachementDeClasse::de($classe),
+                    'is_active' => true, // SONDE #1957, a revertir : statut fige, niveau lu sur la filiere.
+                    'niveau' => ElementDeStructureEnVue::resume($classe->filiereLocale),
                 ],
                 // L'effectif reste visible de tous ; la LISTE, du personnel
                 // seulement (GHSA-gg7j).

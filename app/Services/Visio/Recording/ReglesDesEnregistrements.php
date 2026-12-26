@@ -18,11 +18,21 @@ use Illuminate\Support\Facades\DB;
  *
  * Les consentements du lanceur, et ceux des apprenants entendus pendant l'enregistrement
  * (`seance_recording_intervenants`, PR-3), se lisent à l'instant présent
- * ({@see RecordingConsentGuard::grantedByAccount()}) : un retrait agit sur les vidéos déjà faites. Toutes les lectures sont explicites sur les chapitres
- * donnés : la règle se lit aussi hors de toute requête (le décrochage).
+ * ({@see RecordingConsentGuard::grantedByAccounts()}) : un retrait agit sur les vidéos déjà faites.
+ * Toutes les lectures sont explicites sur les chapitres donnés : la règle se lit aussi hors de toute
+ * requête (le décrochage).
+ *
+ * ## En lot (frontend_lms#913, F1)
+ *
+ * Quel que soit le nombre d'enregistrements, une lecture des apprenants entendus, une des jours de
+ * séance et une des consentements (comptes × séances × Diffusion et Réutilisation). Avant, chaque
+ * enregistrement ajoutait les siennes, et une lecture des consentements par compte et par finalité.
  */
 final class ReglesDesEnregistrements
 {
+    /** Les finalités que la règle lit : la Diffusion, puis la Réutilisation qu'elle ouvre. */
+    private const FINALITES = [ConsentPurpose::Diffusion, ConsentPurpose::Reutilisation];
+
     public function __construct(private readonly RecordingConsentGuard $consents) {}
 
     /**
@@ -54,12 +64,18 @@ final class ReglesDesEnregistrements
             ->pluck('lessons.classe_id', 'chapters.id')
             ->all();
 
-        $regles = [];
+        $parEnregistrement = [];
         foreach ($derniers as $chapterId => $recording) {
-            $regles[(int) $chapterId] = $this->regle($recording, self::entier($classes[$chapterId] ?? null));
+            $parEnregistrement[$recording->id] = self::entier($classes[$chapterId] ?? null);
+        }
+        $regles = $this->lire(array_values($derniers->all()), $parEnregistrement);
+
+        $parChapitre = [];
+        foreach ($derniers as $chapterId => $recording) {
+            $parChapitre[(int) $chapterId] = $regles[$recording->id];
         }
 
-        return $regles;
+        return $parChapitre;
     }
 
     /** La règle d'un enregistrement, pour l'adresse que son statut donne. */
@@ -69,31 +85,50 @@ final class ReglesDesEnregistrements
             ? null
             : DB::table('lessons')->where('id', $recording->lesson_id)->value('classe_id');
 
-        return $this->regle($recording, self::entier($classe));
+        return $this->lire([$recording], [$recording->id => self::entier($classe)])[$recording->id];
     }
 
-    private function regle(SeanceRecording $recording, ?int $classeId): RegleDEnregistrement
+    /**
+     * Le lanceur ET chaque apprenant entendu (PR-3) doivent accorder : le retrait de l'un d'eux suffit.
+     * Sans Diffusion, la Réutilisation n'ouvre rien.
+     *
+     * @param  list<SeanceRecording>  $recordings
+     * @param  array<int, int|null>  $classes  par enregistrement
+     * @return array<int, RegleDEnregistrement> par enregistrement
+     */
+    private function lire(array $recordings, array $classes): array
     {
-        $lanceur = $recording->started_by_user_id;
-        // Le lanceur ET chaque apprenant entendu (PR-3) : le retrait de l'un d'eux suffit.
-        $comptes = $lanceur === null ? [] : [$lanceur, ...$this->intervenants($recording)];
-        $diffuse = $comptes !== [] && $this->tousAccordent($comptes, ConsentPurpose::Diffusion, $recording);
-
-        return new RegleDEnregistrement(
-            lanceur: $lanceur,
-            diffuse: $diffuse,
-            // Sans Diffusion, la Réutilisation n'ouvre rien : elle n'est pas lue.
-            reutilisable: $diffuse && $this->tousAccordent($comptes, ConsentPurpose::Reutilisation, $recording),
-            classeId: $classeId,
-            jourDuCours: $this->jourDuCours($recording),
+        $comptes = $this->comptesQuiDoiventAccorder($recordings);
+        $jours = $this->joursPrevus($recordings);
+        $consents = $this->consents->grantedByAccounts(
+            array_values(array_unique(array_merge([], ...array_values($comptes)))),
+            self::FINALITES,
+            self::seances($recordings),
         );
+
+        $regles = [];
+        foreach ($recordings as $recording) {
+            $seance = (int) $recording->seance_id;
+            $doivent = $comptes[$recording->id];
+            $diffuse = $doivent !== [] && self::tousAccordent($consents, $doivent, ConsentPurpose::Diffusion, $seance);
+            $regles[$recording->id] = new RegleDEnregistrement(
+                lanceur: $recording->started_by_user_id,
+                diffuse: $diffuse,
+                reutilisable: $diffuse && self::tousAccordent($consents, $doivent, ConsentPurpose::Reutilisation, $seance),
+                classeId: $classes[$recording->id] ?? null,
+                // Le jour prévu de la séance ; à défaut, celui du démarrage de l'enregistrement.
+                jourDuCours: $jours[$seance] ?? $recording->started_at?->toDateString(),
+            );
+        }
+
+        return $regles;
     }
 
     /** @param  list<int>  $comptes */
-    private function tousAccordent(array $comptes, ConsentPurpose $finalite, SeanceRecording $recording): bool
+    private static function tousAccordent(ConsentementsLus $consents, array $comptes, ConsentPurpose $finalite, int $seance): bool
     {
         foreach ($comptes as $compte) {
-            if (! $this->consents->grantedByAccount($compte, $finalite, (int) $recording->seance_id)) {
+            if (! $consents->accorde($compte, $finalite, $seance)) {
                 return false;
             }
         }
@@ -102,31 +137,58 @@ final class ReglesDesEnregistrements
     }
 
     /**
-     * Les apprenants entendus dans cet enregistrement ({@see IntervenantsDeLEnregistrement}).
+     * Par enregistrement, le lanceur puis les apprenants entendus ({@see IntervenantsDeLEnregistrement}),
+     * lus en une requête. Un lanceur inconnu : personne, et rien n'est diffusé.
      *
-     * @return list<int>
+     * @param  list<SeanceRecording>  $recordings
+     * @return array<int, list<int>>
      */
-    private function intervenants(SeanceRecording $recording): array
+    private function comptesQuiDoiventAccorder(array $recordings): array
     {
-        $comptes = [];
-        foreach (DB::table('seance_recording_intervenants')->where('seance_recording_id', $recording->id)->pluck('user_id') as $compte) {
-            if (is_numeric($compte)) {
-                $comptes[] = (int) $compte;
+        $entendus = [];
+        $lignes = DB::table('seance_recording_intervenants')
+            ->whereIn('seance_recording_id', array_map(static fn (SeanceRecording $r): int => $r->id, $recordings))
+            ->get(['seance_recording_id', 'user_id']);
+        foreach ($lignes as $ligne) {
+            if (is_numeric($ligne->seance_recording_id) && is_numeric($ligne->user_id)) {
+                $entendus[(int) $ligne->seance_recording_id][] = (int) $ligne->user_id;
             }
+        }
+
+        $comptes = [];
+        foreach ($recordings as $recording) {
+            $lanceur = $recording->started_by_user_id;
+            $comptes[$recording->id] = $lanceur === null ? [] : [$lanceur, ...($entendus[$recording->id] ?? [])];
         }
 
         return $comptes;
     }
 
-    /** Le jour prévu de la séance ; à défaut, celui du démarrage de l'enregistrement. */
-    private function jourDuCours(SeanceRecording $recording): ?string
+    /**
+     * Le jour prévu (`Y-m-d`) de chaque séance qui en a un, lu en une requête.
+     *
+     * @param  list<SeanceRecording>  $recordings
+     * @return array<int, string>
+     */
+    private function joursPrevus(array $recordings): array
     {
-        $prevu = DB::table('seances')->where('id', $recording->seance_id)->value('date_seance');
-        if (is_string($prevu) && strlen($prevu) >= 10) {
-            return substr($prevu, 0, 10);
+        $jours = [];
+        foreach (DB::table('seances')->whereIn('id', self::seances($recordings))->pluck('date_seance', 'id') as $seance => $prevu) {
+            if (is_string($prevu) && strlen($prevu) >= 10) {
+                $jours[(int) $seance] = substr($prevu, 0, 10);
+            }
         }
 
-        return $recording->started_at?->toDateString();
+        return $jours;
+    }
+
+    /**
+     * @param  list<SeanceRecording>  $recordings
+     * @return list<int>
+     */
+    private static function seances(array $recordings): array
+    {
+        return array_values(array_unique(array_map(static fn (SeanceRecording $r): int => (int) $r->seance_id, $recordings)));
     }
 
     private static function entier(mixed $valeur): ?int

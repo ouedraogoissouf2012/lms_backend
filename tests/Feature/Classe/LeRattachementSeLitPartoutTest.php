@@ -82,10 +82,12 @@ final class LeRattachementSeLitPartoutTest extends TestCase
         foreach ((array) $annuaire->json('data.0.classes') as $classe) {
             self::assertIsArray($classe);
             self::assertSame(['id', 'nom', 'filiere', 'niveau'], array_keys($classe));
-            self::assertIsString($classe['nom']);
-            self::assertSame($ids[$classe['nom']] ?? null, $classe['id'], "classe inattendue : « {$classe['nom']} »");
-            $selonLAnnuaire[$classe['nom']] = self::rattachement($classe);
-            self::assertSame($this->selonLaFiche($gestion, $classe['id']), $selonLAnnuaire[$classe['nom']], "l'annuaire ne dit pas ce que dit la fiche de « {$classe['nom']} »");
+            [$id, $nom] = [$classe['id'], $classe['nom']];
+            self::assertIsInt($id);
+            self::assertIsString($nom);
+            self::assertSame($ids[$nom] ?? null, $id, "classe inattendue : « {$nom} »");
+            $selonLAnnuaire[$nom] = self::rattachement($classe);
+            self::assertSame($this->selonLaFiche($gestion, $id), $selonLAnnuaire[$nom], "l'annuaire ne dit pas ce que dit la fiche de « {$nom} »");
         }
         ksort($selonLAnnuaire);
 

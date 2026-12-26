@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Dashboard;
 
+use App\Http\Presenters\StatutEtRattachementDeClasse;
 use App\Models\Classe;
 use App\Models\Evaluation;
 use App\Models\Matiere;
@@ -25,7 +26,8 @@ use Illuminate\Support\Facades\DB;
  *
  * - `classe` : la première des classes que lui reconnaît la source d'inscriptions,
  *   bornée à son établissement (la plus ancienne inscription s'il en a plusieurs) ;
- *   `filiere` et `niveau` valent `null`, le LMS ne les tient pas ;
+ *   `filiere` et `niveau` : son rattachement LOCAL, dans la forme de sa fiche, ou
+ *   `null` sans rattachement ({@see StatutEtRattachementDeClasse::rattachement()}, #1969) ;
  * - `cours` : les matières au programme de ses classes actives ;
  * - `quiz` : l'audience de ses évaluations ({@see LocalLearnerEvaluationAudience}, E2a) ;
  * - `notes` et `moyenne_generale` : {@see StudentGradesAggregator} (E4a), la note
@@ -92,6 +94,7 @@ final class LocalStudentDashboardReader implements StudentDashboardReader
                 ->where('classe_etudiant.user_id', $student->id))
             ->where((new Classe)->qualifyColumn('institution_id'), $student->institution_id)
             ->whereKey($ids)
+            ->with(['filiereLocale', 'niveauLocale'])
             ->orderBy('classe_etudiant.date_inscription')
             ->orderBy('classes.id')
             ->get();
@@ -111,9 +114,7 @@ final class LocalStudentDashboardReader implements StudentDashboardReader
             'name' => $classe->libelle,
             'libelle' => $classe->libelle,
             'code' => $classe->code,
-            'filiere' => null,
-            'niveau' => null,
-        ];
+        ] + StatutEtRattachementDeClasse::rattachement($classe);
     }
 
     /**

@@ -86,7 +86,6 @@ final class PermissionsDuRole
                 ...self::ENSEIGNEMENT,
                 Permission::NotificationsDiffuser,
                 Permission::KlassciTesterConnexion,
-                Permission::RappelsReglages,
             ],
             Role::Enseignant => [...self::PERSONNEL, ...self::ENSEIGNEMENT, Permission::VisioEnregistrements, Permission::HeuresConsulter],
             Role::Etudiant => self::ELEVE,

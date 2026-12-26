@@ -14,7 +14,7 @@ use App\Services\Ecole\SectionDeReglages;
  * seule : les autres réglages lus restent.
  *
  * Le défaut est celui de la maquette validée (25/12) : actifs, la veille et 15 min avant, aux apprenants et à
- * l'enseignant, séances facultatives comprises. Les envois (R6) le liront ; jusque-là, aucun courriel ne part.
+ * l'enseignant, séances facultatives comprises. Les envois (R6, `seances:rappeler`) le lisent.
  *
  * L'interrupteur de l'école s'écrit `actifs` (« rappels actifs »), jamais `actif` : ce littéral est réservé au statut
  * du pivot `classe_etudiant` (garde #896). Les oui/non se lisent par leur liste, jamais par un littéral de rôle passé
@@ -74,6 +74,16 @@ final readonly class ReglagesDesRappels implements SectionDeReglages
             $ouiNon['enseignant'],
             $ouiNon['facultatives'],
         );
+    }
+
+    /**
+     * Les deux délais, en minutes avant le début ; 0 : aucun (R6, `EcheancesDuRappel`).
+     *
+     * @return list<int>
+     */
+    public function paliers(): array
+    {
+        return [$this->premierRappelMinutes, $this->secondRappelMinutes];
     }
 
     /** @return array<string, list<string>> */

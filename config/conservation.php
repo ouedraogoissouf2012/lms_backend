@@ -99,6 +99,12 @@ return [
             'depuis' => 'la purge du compte',
             'suit_le_compte' => true,
         ],
+        // lms#1936 (R6) : le journal des rappels de séance envoyés (clés étrangères en cascade : compte et séance).
+        'envois_de_rappel' => [
+            'libelle' => "Envois des rappels de séance (journal d'envoi)",
+            'depuis' => 'la purge du compte',
+            'suit_le_compte' => true,
+        ],
         'demandes_decidees' => [
             'libelle' => 'Demandes d\'inscription décidées (rejetées ou inscrites)',
             'depuis' => 'la décision',

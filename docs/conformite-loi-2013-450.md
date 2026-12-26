@@ -41,6 +41,7 @@
 | Progression dans les leçons et les quiz | celle du compte | la purge du compte de l'élève | la purge du compte (cascade) |
 | Messages du forum, notifications et fichiers déposés | celle du compte | la purge du compte | la purge du compte (cascade) |
 | Préférences de notification (rappels de séance) | celle du compte | la purge du compte | la purge du compte (cascade) |
+| Envois des rappels de séance (journal d'envoi) | celle du compte | la purge du compte | la purge du compte ou de la séance (cascade) |
 | Demandes d'inscription décidées (rejetées ou inscrites) | 90 jours | la décision | purge planifiée chaque nuit (`admissions:purge --apply`) |
 | Demandes d'inscription jamais traitées | 365 jours | le dépôt de la demande | purge planifiée chaque nuit (`admissions:purge --apply`) |
 
@@ -79,7 +80,8 @@ et jamais parce qu'une horloge a sonné.
     - le contenu des fichiers, qui se télécharge par sa route ;
     - le journal d'audit, qui relève de la sécurité et se lit, sur demande, auprès de l'administration ;
     - les séances masquées, une préférence d'affichage ;
-    - les préférences de notification (rappels de séance), un réglage de l'envoi.
+    - les préférences de notification (rappels de séance), un réglage de l'envoi ;
+    - le journal des rappels de séance envoyés, une trace technique de l'envoi.
 - **Opposition aux rappels** (lms#1936) : les rappels de séance d'un compte se coupent dans ses Paramètres, ou sans
   connexion par un lien signé, propre au compte, qui expire (60 jours par défaut, `RAPPELS_DESABONNEMENT_JOURS`). Ce
   lien est destiné à chaque courriel de rappel : la messagerie peut l'actionner d'elle-même (RFC 8058), la page du

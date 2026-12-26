@@ -56,6 +56,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
 
     private const MES_CLASSES = '/api/lms/seances/my-classes';
 
+    private const PLAGE = '/api/lms/seances?du=2026-11-01&au=2026-11-30';
+
     private const TEMOIN_SQL = 'temoin.sql.lot3d@exemple.invalid';
 
     protected function setUp(): void
@@ -101,7 +103,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
             ->getJson(self::A_VENIR)
             ->assertOk();
 
-        self::assertSame([$this->ligne($seance, $classe, $auteur)], $reponse->json('data'));
+        // #1941 : la gestion lit l'invitation du responsable ; son compte est actif.
+        self::assertSame([$this->ligne($seance, $classe, $auteur, false)], $reponse->json('data'));
         self::assertSame([
             'total_seances' => 1,
             'date_debut' => '2026-11-10',
@@ -200,7 +203,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
         $reponse = $this->asTenant($lui)->getJson(self::ENSEIGNEMENT)->assertOk();
 
         $reponse->assertJsonPath('success', true)->assertJsonPath('data.*.id', [$passee->id, $prochaine->id]);
-        self::assertSame($this->ligne($prochaine, $classe, $lui), $reponse->json('data.1'));
+        // #1941 : l'enseignant ne lit pas l'état d'un compte : null.
+        self::assertSame($this->ligne($prochaine, $classe, $lui, null), $reponse->json('data.1'));
     }
 
     /**
@@ -243,7 +247,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         $this->asTenant($this->membre($basculee, 'coordinateur'))
             ->getJson(self::A_VENIR)
             ->assertOk()
-            ->assertJsonPath('data.0.enseignant', ['id' => null, 'nom' => 'Awa Koné', 'prenom' => ''])
+            ->assertJsonPath('data.0.enseignant', ['id' => null, 'nom' => 'Awa Koné', 'prenom' => '', 'activation_en_attente' => null])
             ->assertJsonPath('data.0.classe.id', null);
     }
 
@@ -395,6 +399,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         yield 'à venir' => [self::A_VENIR, 'coordinateur'];
         yield 'emploi du temps enseignant' => [self::ENSEIGNEMENT, 'enseignant'];
         yield 'emploi du temps élève' => [self::MES_CLASSES, 'etudiant'];
+        yield 'plage (#1941)' => [self::PLAGE, 'coordinateur'];
     }
 
     /** Le refus d'aujourd'hui, inchangé : sans jeton, aucune donnée KLASSCI. */
@@ -505,6 +510,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         yield 'à venir' => [self::A_VENIR, 'coordinateur'];
         yield 'emploi du temps enseignant' => [self::ENSEIGNEMENT, 'enseignant'];
         yield 'emploi du temps élève' => [self::MES_CLASSES, 'etudiant'];
+        yield 'plage (#1941)' => [self::PLAGE, 'coordinateur'];
     }
 
     /**
@@ -588,7 +594,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function ligne(Seance $seance, Classe $classe, User $auteur): array
+    private function ligne(Seance $seance, Classe $classe, User $auteur, ?bool $invitation): array
     {
         $seance = $seance->fresh();
         self::assertInstanceOf(Seance::class, $seance);
@@ -630,7 +636,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
             ],
             'matiere' => ['id' => null, 'libelle' => 'Maths', 'nom' => 'Maths', 'code' => null],
             'classe' => ['id' => $classe->id, 'libelle' => $classe->libelle, 'nom' => $classe->libelle, 'name' => $classe->libelle, 'effectif' => 0],
-            'enseignant' => ['id' => $auteur->id, 'nom' => $auteur->name, 'prenom' => ''],
+            'enseignant' => ['id' => $auteur->id, 'nom' => $auteur->name, 'prenom' => '', 'activation_en_attente' => $invitation],
             'visio' => [
                 'enabled' => $seance->visio_enabled,
                 'active' => $seance->visio_active,

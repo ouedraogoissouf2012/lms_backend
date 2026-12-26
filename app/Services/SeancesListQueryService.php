@@ -11,12 +11,12 @@ use App\Models\User;
 use App\Services\Seances\CartesDuType;
 use App\Services\Seances\FenetreVisio;
 use App\Services\Seances\KlassciModificationDeSeance;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\SeancesListReader;
 use App\Services\Seances\SeancesWindow;
 use App\Services\Seances\StudentClassesSeancesFetcher;
 use App\Services\Seances\TeachingSeancesFetcher;
 use App\Services\Seances\UpcomingSeancesFetcher;
-use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Psr\Log\LoggerInterface;
 
@@ -29,7 +29,7 @@ use Psr\Log\LoggerInterface;
  * ## Responsibility (SRP)
  *
  * Endpoints that return a **list** of séances for the current user:
- *   - `getUpcomingForUser()` — upcoming séances within a date window.
+ *   - `getInRangeForUser()` — séances of a {@see PlageDeSeances} (upcoming, or a past range, #1941).
  *   - `getMyTeachingForUser()` — séances I (teacher) am teaching.
  *   - `getMyClassesForUser()` — séances of the class I (student) belong to.
  *
@@ -69,18 +69,19 @@ final class SeancesListQueryService implements SeancesListReader
     ) {}
 
     /**
-     * Returns the upcoming séances payload (data + meta) for any role.
+     * Returns the séances payload (data + meta) of the range, for any role. The KLASSCI
+     * emploi du temps is read on the range itself (#1941).
      *
      * @return array{data: array<int, array<string, mixed>>, meta: array<string, mixed>}
      *
      * @throws MissingKlassciTokenException If the user has no `klassci_token`.
      */
-    public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
+    public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
     {
         $klassciToken = $this->requireToken($user);
 
-        $dateDebut = Carbon::now()->format('Y-m-d');
-        $dateFin = Carbon::now()->addDays($days)->format('Y-m-d');
+        $dateDebut = $plage->dateDebut();
+        $dateFin = $plage->dateFin();
 
         $this->logger->info('Récupération séances à venir', [
             'date_debut' => $dateDebut,
@@ -89,11 +90,10 @@ final class SeancesListQueryService implements SeancesListReader
             'classe_id' => $classeId,
         ]);
 
-        // Depuis minuit : la séance terminée ce matin n'est plus « à venir » (FenetreVisio).
+        // À venir : la séance terminée ce matin n'y est plus (FenetreVisio) ; une plage les garde (#1941).
         // #1668 : le type se lit sur les cartes, qui portent `type_cours` repris, ou null.
-        $seancesEnrichies = CartesDuType::garder(FenetreVisio::sansLesPassees(
+        $seancesEnrichies = CartesDuType::garder($plage->garder(
             $this->upcomingFetcher->fetch($user, $klassciToken, $dateDebut, $dateFin, $teacherId, $classeId),
-            Carbon::now(),
         ), $type);
 
         return [

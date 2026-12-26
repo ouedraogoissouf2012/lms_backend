@@ -158,7 +158,7 @@ final class LocalMatiereDetailsReader implements MatiereDetailsReader
      *
      * @return array<string, int|null>
      */
-    private function statistiques(int $lessons, int $enseignants, int $coefficient, int $evaluations): array
+    private function statistiques(int $lessons, int $enseignants, ?int $coefficient, int $evaluations): array
     {
         return [
             'nombre_seances_programmees' => null,

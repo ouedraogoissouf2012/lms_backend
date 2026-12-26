@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\KlassciProxyService;
 use App\Services\Seances\LocalSeanceCreator;
 use App\Services\Seances\LocalSeancesListReader;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\SeancesListReader;
 use App\Services\TenantManager;
 use Illuminate\Database\QueryException;
@@ -55,6 +56,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
     private const ENSEIGNEMENT = '/api/lms/seances/my-teaching';
 
     private const MES_CLASSES = '/api/lms/seances/my-classes';
+
+    private const PLAGE = '/api/lms/seances?du=2026-11-01&au=2026-11-30';
 
     private const TEMOIN_SQL = 'temoin.sql.lot3d@exemple.invalid';
 
@@ -101,7 +104,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
             ->getJson(self::A_VENIR)
             ->assertOk();
 
-        self::assertSame([$this->ligne($seance, $classe, $auteur)], $reponse->json('data'));
+        // #1941 : la gestion lit l'invitation du responsable ; son compte est actif.
+        self::assertSame([$this->ligne($seance, $classe, $auteur, false)], $reponse->json('data'));
         self::assertSame([
             'total_seances' => 1,
             'date_debut' => '2026-11-10',
@@ -200,7 +204,8 @@ final class SeancesEcoleIndependanteTest extends TestCase
         $reponse = $this->asTenant($lui)->getJson(self::ENSEIGNEMENT)->assertOk();
 
         $reponse->assertJsonPath('success', true)->assertJsonPath('data.*.id', [$passee->id, $prochaine->id]);
-        self::assertSame($this->ligne($prochaine, $classe, $lui), $reponse->json('data.1'));
+        // #1941 : l'enseignant ne lit pas l'état d'un compte : null.
+        self::assertSame($this->ligne($prochaine, $classe, $lui, null), $reponse->json('data.1'));
     }
 
     /**
@@ -243,7 +248,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         $this->asTenant($this->membre($basculee, 'coordinateur'))
             ->getJson(self::A_VENIR)
             ->assertOk()
-            ->assertJsonPath('data.0.enseignant', ['id' => null, 'nom' => 'Awa Koné', 'prenom' => ''])
+            ->assertJsonPath('data.0.enseignant', ['id' => null, 'nom' => 'Awa Koné', 'prenom' => '', 'activation_en_attente' => null])
             ->assertJsonPath('data.0.classe.id', null);
     }
 
@@ -368,7 +373,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         app(TenantManager::class)->reset();
         $source = app(LocalSeancesListReader::class);
 
-        self::assertSame([$sienne->id], array_column($source->getUpcomingForUser($this->membre($ecole, 'coordinateur'), 30, null, null)['data'], 'id'));
+        self::assertSame([$sienne->id], array_column($source->getInRangeForUser($this->membre($ecole, 'coordinateur'), PlageDeSeances::aVenir(30), null, null)['data'], 'id'));
         self::assertSame([$sienne->id], array_column($source->getMyClassesForUser($eleve), 'id'));
     }
 
@@ -382,7 +387,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         app(TenantManager::class)->reset();
         $source = app(LocalSeancesListReader::class);
 
-        self::assertSame([], $source->getUpcomingForUser($sansEcole, 30, null, null)['data']);
+        self::assertSame([], $source->getInRangeForUser($sansEcole, PlageDeSeances::aVenir(30), null, null)['data']);
         self::assertSame([], $source->getMyTeachingForUser($sansEcole));
         self::assertSame(['classe_missing' => true], $source->getMyClassesForUser($sansEcole));
     }
@@ -395,6 +400,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         yield 'à venir' => [self::A_VENIR, 'coordinateur'];
         yield 'emploi du temps enseignant' => [self::ENSEIGNEMENT, 'enseignant'];
         yield 'emploi du temps élève' => [self::MES_CLASSES, 'etudiant'];
+        yield 'plage (#1941)' => [self::PLAGE, 'coordinateur'];
     }
 
     /** Le refus d'aujourd'hui, inchangé : sans jeton, aucune donnée KLASSCI. */
@@ -505,6 +511,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
         yield 'à venir' => [self::A_VENIR, 'coordinateur'];
         yield 'emploi du temps enseignant' => [self::ENSEIGNEMENT, 'enseignant'];
         yield 'emploi du temps élève' => [self::MES_CLASSES, 'etudiant'];
+        yield 'plage (#1941)' => [self::PLAGE, 'coordinateur'];
     }
 
     /**
@@ -517,7 +524,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
     {
         $this->app->instance(LocalSeancesListReader::class, new class implements SeancesListReader
         {
-            public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
+            public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
             {
                 throw self::panne();
             }
@@ -588,7 +595,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function ligne(Seance $seance, Classe $classe, User $auteur): array
+    private function ligne(Seance $seance, Classe $classe, User $auteur, ?bool $invitation): array
     {
         $seance = $seance->fresh();
         self::assertInstanceOf(Seance::class, $seance);
@@ -630,7 +637,7 @@ final class SeancesEcoleIndependanteTest extends TestCase
             ],
             'matiere' => ['id' => null, 'libelle' => 'Maths', 'nom' => 'Maths', 'code' => null],
             'classe' => ['id' => $classe->id, 'libelle' => $classe->libelle, 'nom' => $classe->libelle, 'name' => $classe->libelle, 'effectif' => 0],
-            'enseignant' => ['id' => $auteur->id, 'nom' => $auteur->name, 'prenom' => ''],
+            'enseignant' => ['id' => $auteur->id, 'nom' => $auteur->name, 'prenom' => '', 'activation_en_attente' => $invitation],
             'visio' => [
                 'enabled' => $seance->visio_enabled,
                 'active' => $seance->visio_active,

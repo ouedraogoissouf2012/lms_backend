@@ -58,16 +58,18 @@ final class LocalMatiereCreationTest extends TestCase
         self::assertSame(3, Matiere::query()->count());
     }
 
-    public function test_coefficient_et_credit_valent_un_par_defaut(): void
+    public function test_sans_coefficient_ni_credit_la_matiere_n_en_porte_aucun(): void
     {
-        // Une matière se crée souvent avant d'être pondérée : ne pas l'exiger
-        // évite d'imposer à l'écran une décision que le métier n'a pas prise.
+        // #1909 (remplace « valent un par défaut ») : une matière se crée souvent
+        // avant d'être pondérée, et le 1 inventé se confondait avec un 1 choisi.
+        // L'absence reste NULLE ; son poids dans une moyenne est le neutre.
         $this->pourTenant(InstitutionMode::Standalone);
 
-        $matiere = $this->creer(['libelle' => 'Tableur']);
+        $matiere = $this->creer(['libelle' => 'Tableur'])->fresh();
 
-        self::assertSame(1, (int) $matiere->coefficient);
-        self::assertSame(1, (int) $matiere->credit);
+        self::assertNotNull($matiere);
+        self::assertNull($matiere->coefficient);
+        self::assertNull($matiere->credit);
     }
 
     public function test_un_etablissement_klassci_ne_cree_pas_de_matiere(): void

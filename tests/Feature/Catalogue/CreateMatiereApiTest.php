@@ -50,7 +50,8 @@ final class CreateMatiereApiTest extends TestCase
             ->assertStatus(201);
 
         $reponse->assertJsonPath('data.libelle', 'Traitement de texte');
-        $reponse->assertJsonPath('data.coefficient', 1);
+        // #1909 (remplace « 1 par défaut ») : sans coefficient donné, l'API rend null, jamais un 1 inventé.
+        $reponse->assertJsonPath('data.coefficient', null);
 
         self::assertSame(1, Matiere::query()->withoutGlobalScopes()->count());
     }

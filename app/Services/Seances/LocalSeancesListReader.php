@@ -31,10 +31,10 @@ final class LocalSeancesListReader implements SeancesListReader
         private readonly SeancesLocalesVisibles $visibles,
     ) {}
 
-    public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
+    public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array
     {
-        $dateDebut = Carbon::now()->format('Y-m-d');
-        $dateFin = Carbon::now()->addDays($days)->format('Y-m-d');
+        $dateDebut = $plage->dateDebut();
+        $dateFin = $plage->dateFin();
         $institution = $user->institution_id;
 
         $seances = [];
@@ -51,8 +51,8 @@ final class LocalSeancesListReader implements SeancesListReader
             if ($type !== null) {
                 $visibles->where('type_seance', $type->value);
             }
-            // Depuis minuit : la séance terminée ce matin n'est plus « à venir » (FenetreVisio).
-            $seances = FenetreVisio::sansLesPassees($this->lire($user, $visibles, $dateDebut, $dateFin, $institution), Carbon::now());
+            // À venir : la séance terminée ce matin n'y est plus (FenetreVisio) ; une plage les garde (#1941).
+            $seances = $plage->garder($this->lire($user, $visibles, $dateDebut, $dateFin, $institution));
         }
 
         return [

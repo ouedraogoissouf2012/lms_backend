@@ -10,8 +10,9 @@ use App\Models\User;
 use App\Services\SeancesListQueryService;
 
 /**
- * Les listes de séances de l'utilisateur : les séances à venir, l'emploi du
- * temps de l'enseignant, celui de l'élève (ADR-EI-01, lot 3d).
+ * Les listes de séances de l'utilisateur : les séances d'une plage (à venir, ou
+ * passées comprises, #1941), l'emploi du temps de l'enseignant, celui de l'élève
+ * (ADR-EI-01, lot 3d).
  *
  * Deux sources, choisies par le mode DÉCLARÉ de l'école au point de liaison :
  * KLASSCI ({@see SeancesListQueryService}) et le LMS
@@ -25,6 +26,10 @@ use App\Services\SeancesListQueryService;
 interface SeancesListReader
 {
     /**
+     * Les séances de la plage (#1941) : `upcoming` lit {@see PlageDeSeances::aVenir()}, sans les
+     * séances terminées ; `GET /lms/seances` lit {@see PlageDeSeances::entre()}, passées comprises.
+     * `meta` rend les bornes de la plage et les filtres.
+     *
      * `$type` (#1668) : ne garder que les séances de ce type ; une séance sans type n'y
      * passe jamais.
      *
@@ -32,7 +37,7 @@ interface SeancesListReader
      *
      * @throws MissingKlassciTokenException Source KLASSCI, compte sans jeton.
      */
-    public function getUpcomingForUser(User $user, int $days, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array;
+    public function getInRangeForUser(User $user, PlageDeSeances $plage, ?int $teacherId, ?int $classeId, ?TypeDeSeance $type = null): array;
 
     /**
      * @return array<int, array<string, mixed>>

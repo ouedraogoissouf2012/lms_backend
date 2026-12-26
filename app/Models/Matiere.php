@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * `institution_id` : hérité du trait {@see BelongsToInstitution} (#363,
  * remplace l'annotation locale posée par #258).
  *
+ * @property int|null $coefficient #1909 : facultatif ; nul, il pèse le neutre dans une moyenne.
+ * @property int|null $credit #1909 : facultatif.
  * @property Pivot|null $pivot
  */
 class Matiere extends Model implements MirroredFromKlassci

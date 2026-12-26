@@ -180,7 +180,11 @@ components:
           description: |
             FACULTATIF. Unique dans l ecole parmi les matieres LOCALES, sans
             tenir compte de la casse ni des blancs (#1653) : sinon 422
-            `subject_code_already_used`. Un code vide devient nul.
+            `subject_code_already_used`. Donne, il est garde tel quel.
+            Absent, nul ou vide, le SERVEUR en genere un (#1909, M02) : les
+            trois premieres lettres du nom, sans accent, en majuscules, puis
+            `-2`, `-3`... s il est deja pris dans l ecole (`TRA`, `TAB-2`) ;
+            `MAT` pour un nom sans lettre. Jamais regenere ensuite.
         description:
           type: string
           maxLength: 2000

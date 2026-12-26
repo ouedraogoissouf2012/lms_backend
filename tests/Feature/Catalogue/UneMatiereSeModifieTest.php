@@ -101,9 +101,12 @@ final class UneMatiereSeModifieTest extends TestCase
     {
         [$gestion] = $this->gestion();
 
+        // #1909 (M02, remplace « un code vide reste nul » à la CRÉATION) : le serveur génère un
+        // code libre dans l'école ; deux codes vides reçoivent donc deux codes distincts.
         $this->asTenant($gestion)->postJson('/api/matieres', ['libelle' => 'Sans code A', 'code' => ''])->assertCreated()
-            ->assertJsonPath('data.code', null);
-        $this->asTenant($gestion)->postJson('/api/matieres', ['libelle' => 'Sans code B', 'code' => ''])->assertCreated();
+            ->assertJsonPath('data.code', 'SAN');
+        $this->asTenant($gestion)->postJson('/api/matieres', ['libelle' => 'Sans code B', 'code' => ''])->assertCreated()
+            ->assertJsonPath('data.code', 'SAN-2');
     }
 
     public function test_la_base_refuse_deux_matieres_locales_au_meme_code(): void

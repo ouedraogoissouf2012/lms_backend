@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LMS\Visio;
 
+use App\Enums\ConsentPurpose;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Visio\Recording\RecordingConsentGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -59,14 +61,15 @@ final class LeDroitDEnregistrerSuitLaPermissionTest extends TestCase
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertDroits($this->rejoindre($seance, $this->compte('coordinator')), moderateur: true, enregistre: false);
+        // #1926 : la gestion modère avec sa Captation.
+        $this->assertDroits($this->rejoindre($seance, $this->avecCaptation($this->compte('coordinator'))), moderateur: true, enregistre: false);
     }
 
     public function test_l_admin_modere_mais_ne_peut_pas_enregistrer(): void
     {
         $seance = $this->seanceLocaleActive($this->compte('teacher'));
 
-        $this->assertDroits($this->rejoindre($seance, $this->compte('admin')), moderateur: true, enregistre: false);
+        $this->assertDroits($this->rejoindre($seance, $this->avecCaptation($this->compte('admin'))), moderateur: true, enregistre: false);
     }
 
     public function test_l_eleve_ne_modere_pas_et_ne_peut_pas_enregistrer(): void
@@ -91,6 +94,14 @@ final class LeDroitDEnregistrerSuitLaPermissionTest extends TestCase
 
             self::assertSame($start !== Response::HTTP_FORBIDDEN, $drapeau, "{$qui} : drapeau {$this->texte($drapeau)}, start HTTP {$start}");
         }
+    }
+
+    /** #1926 : la Captation déposée comme la fenêtre le fait (`POST /visio/consent`, sans séance). */
+    private function avecCaptation(User $compte): User
+    {
+        app(RecordingConsentGuard::class)->record($compte, $compte, ConsentPurpose::Capture, true, null, ['origine' => 'test-1926']);
+
+        return $compte;
     }
 
     /** @return TestResponse<Response> */

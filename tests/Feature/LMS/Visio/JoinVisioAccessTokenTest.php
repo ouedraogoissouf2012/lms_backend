@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature\LMS\Visio;
 
+use App\Enums\ConsentPurpose;
 use App\Models\Classe;
 use App\Models\Institution;
 use App\Models\Seance;
 use App\Models\User;
 use App\Services\TenantManager;
+use App\Services\Visio\Recording\RecordingConsentGuard;
 use App\Services\Visio\VisioAccessTokenIssuer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -126,7 +128,23 @@ final class JoinVisioAccessTokenTest extends TestCase
         self::assertSame('false', $claims['context']['user']['moderator']);
     }
 
-    public function test_a_manager_is_a_moderator(): void
+    /** #1926 : la gestion modère avec sa Captation (LeStatutDeModerateurEstExpliciteTest, sous vrai jeton porteur). */
+    public function test_a_manager_who_granted_capture_is_a_moderator(): void
+    {
+        $seance = $this->activeSeance();
+        $coordinateur = $this->user('coordinateur', 'coord@example.test');
+        app(RecordingConsentGuard::class)->record($coordinateur, $coordinateur, ConsentPurpose::Capture, true);
+        Sanctum::actingAs($coordinateur);
+
+        $claims = $this->claims(
+            (string) $this->postJson("/api/lms/seances/{$seance->id}/join")->json('data.visio_token')
+        );
+
+        self::assertSame('true', $claims['context']['user']['moderator']);
+    }
+
+    /** #1926 : sans Captation, la gestion entre en `member` : la modération des micros la coupe comme un apprenant. */
+    public function test_a_manager_without_capture_is_not_a_moderator(): void
     {
         $seance = $this->activeSeance();
         Sanctum::actingAs($this->user('coordinateur', 'coord@example.test'));
@@ -135,7 +153,7 @@ final class JoinVisioAccessTokenTest extends TestCase
             (string) $this->postJson("/api/lms/seances/{$seance->id}/join")->json('data.visio_token')
         );
 
-        self::assertSame('true', $claims['context']['user']['moderator']);
+        self::assertSame('false', $claims['context']['user']['moderator']);
     }
 
     // ───────────────── Le droit d'enregistrer, rendu à la salle (#673) ─────────────────

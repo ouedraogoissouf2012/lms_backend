@@ -29,6 +29,8 @@ final readonly class SeanceIdentite
         public string $matiereNom,
         public ?int $enseignantId,
         public string $enseignantNom,
+        // #1941 : le compte du responsable attend-il son activation ? `null` : non lu (voir locale()).
+        public ?bool $enseignantActivationEnAttente,
         public string $classeNom,
         public int $classeEffectif,
     ) {}
@@ -42,6 +44,8 @@ final readonly class SeanceIdentite
             $seance->matiere_nom ?? self::SANS_VALEUR,
             $seance->klassci_enseignant_id,
             $seance->enseignant_nom ?? self::SANS_ENSEIGNANT,
+            // École KLASSCI : l'invitation se gère dans KLASSCI, le LMS ne la lit pas.
+            null,
             $seance->classe_nom ?? self::SANS_VALEUR,
             $seance->classe_effectif ?? 0,
         );
@@ -57,9 +61,12 @@ final readonly class SeanceIdentite
      * La matière, de même, est celle que désigne `matiere_id` : son libellé
      * actuel ; à défaut, le nom libre que la séance porte.
      *
+     * `$invitation` (#1941) : l'état du compte du responsable, tel que le lecteur le lit ; qui le lit
+     * est décidé par {@see SeancesLocalesVisibles::projeter()}.
+     *
      * @param  array{nom: string, effectif: int}|null  $classe
      */
-    public static function locale(Seance $seance, ?string $auteur, ?array $classe, ?string $matiere): self
+    public static function locale(Seance $seance, ?string $auteur, ?bool $invitation, ?array $classe, ?string $matiere): self
     {
         return new self(
             $seance->id,
@@ -68,6 +75,7 @@ final readonly class SeanceIdentite
             $matiere ?? $seance->matiere_nom ?? self::SANS_VALEUR,
             ResponsableDeSeance::idDe($seance),
             $auteur ?? $seance->enseignant_nom ?? self::SANS_ENSEIGNANT,
+            $invitation,
             $classe['nom'] ?? $seance->classe_nom ?? self::SANS_VALEUR,
             $classe['effectif'] ?? 0,
         );

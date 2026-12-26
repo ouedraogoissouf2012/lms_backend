@@ -126,7 +126,7 @@ final class SeanceDetailQueryService implements SeanceDetailReader
 
         // 8. Préparer la réponse
         $response = [
-            'seance' => $seance,
+            'seance' => self::sansInvitationLue($seance),
             'visio' => $this->visio($seance),
         ];
 
@@ -163,6 +163,24 @@ final class SeanceDetailQueryService implements SeanceDetailReader
         $programmation = $details['seance']['programmation'] ?? null;
 
         return is_array($programmation) ? $programmation : null;
+    }
+
+    /**
+     * #1941 : `enseignant.activation_en_attente` est présent dès que `enseignant` est un objet, et
+     * vaut `null` dans une école KLASSCI : l'invitation s'y gère dans KLASSCI. Un seul point pour
+     * la séance que KLASSCI rend et pour celle que décrit la ligne locale (repli).
+     *
+     * @param  array<string, mixed>  $seance
+     * @return array<string, mixed>
+     */
+    private static function sansInvitationLue(array $seance): array
+    {
+        $enseignant = $seance['enseignant'] ?? null;
+        if (is_array($enseignant)) {
+            $seance['enseignant'] = array_merge($enseignant, ['activation_en_attente' => null]);
+        }
+
+        return $seance;
     }
 
     /**

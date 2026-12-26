@@ -881,6 +881,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/seances": "*",
     "GET api/lms/seances/history": [
         "enseignant",
         "teacher",
@@ -1523,6 +1524,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/seances": "*",
     "GET api/v1/lms/seances/history": [
         "enseignant",
         "teacher",

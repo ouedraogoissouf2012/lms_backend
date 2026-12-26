@@ -216,6 +216,7 @@ final class StudentClassesSeancesFetcher
             ],
             'enseignant' => [
                 'nom' => $this->resolveEnseignantNom($seance, $matiere, $visioData),
+                'activation_en_attente' => null, // #1941 : jamais lu dans une école KLASSCI
             ],
             'visio' => $this->visioEleve($visioData),
         ];

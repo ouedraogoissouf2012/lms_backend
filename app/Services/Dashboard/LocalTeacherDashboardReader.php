@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Classe\LocalTeacherClassesReader;
 use App\Services\Matiere\LocalTeacherMatieresReader;
 use App\Services\Seances\LocalSeancesListReader;
+use App\Services\Seances\PlageDeSeances;
 use App\Services\Seances\ResponsableDeSeance;
 use App\Services\Seances\SeanceCalendarProjection;
 use App\Support\Catalogue\SourceLocale;
@@ -54,7 +55,7 @@ final class LocalTeacherDashboardReader implements TeacherDashboardReader
                 'classes' => $this->classes->listFor($teacher),
                 // L'enseignant passé ramène aussi le coordinateur à SES séances : la
                 // lecture rend toute l'école à la gestion, puis filtre sur lui (#1908).
-                'prochaines_seances' => $this->seances->getUpcomingForUser($teacher, self::JOURS, $teacher->id, null)['data'],
+                'prochaines_seances' => $this->seances->getInRangeForUser($teacher, PlageDeSeances::aVenir(self::JOURS), $teacher->id, null)['data'],
                 'statistiques' => ['heures' => $this->heures($teacher)],
             ],
             'meta' => ['source' => SourceLocale::LMS_LOCAL],

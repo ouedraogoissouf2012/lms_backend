@@ -48,6 +48,13 @@ use RuntimeException;
  * quand la gestion la programme, le formateur que la classe a pour cette matière. Sans
  * responsable, la séance reste à son auteur, comme {@see ResponsableDeSeance::idDe()} la lit.
  *
+ * ## Le responsable choisi (#1941, point 3)
+ *
+ * Décision du user du 01/01/2027 : reçu (`responsable_id`), le responsable est celui que la gestion
+ * nomme parmi les éligibles du couple ({@see ResponsablesEligibles}), ou `null`, qui laisse la séance
+ * à la gestion ; l'enseignant auteur ne nomme que lui-même. Absent, le choix d'avant. La liste des
+ * éligibles, et le responsable proposé, se lisent par {@see responsablesEligibles()}.
+ *
  * @see docs/adr/2026-09-19-846-01-seance-locale-et-sa-classe.md
  */
 final class LocalSeanceCreator implements CreationDeSeance
@@ -56,6 +63,7 @@ final class LocalSeanceCreator implements CreationDeSeance
         private readonly AttributsDeSeanceLocale $attributs,
         private readonly ConflitsDHoraire $conflits,
         private readonly ResponsableDeSeance $responsables,
+        private readonly ResponsablesEligibles $eligibles,
         private readonly ConnectionInterface $db,
     ) {}
 
@@ -64,8 +72,9 @@ final class LocalSeanceCreator implements CreationDeSeance
      *
      * @throws BusinessException si la classe ou la matière n'est pas celle de
      *                           l'établissement (404), si la matière n'est pas au
-     *                           programme de la classe (422), ou si un enseignant
-     *                           force un conflit (403)
+     *                           programme de la classe (422), si le responsable reçu
+     *                           n'est pas éligible (422), ou si un enseignant force
+     *                           un conflit (403)
      * @throws ConflitDHoraireException si le créneau chevauche une séance (409)
      */
     public function create(User $author, array $payload): Seance
@@ -76,7 +85,7 @@ final class LocalSeanceCreator implements CreationDeSeance
         $fin = is_string($finRecue) && $finRecue !== '' ? $this->attributs->instant($finRecue) : null;
         $matiere = $this->attributs->matiereDeLEtablissement($payload['matiere_id'] ?? null, $author->institution_id);
         $this->attributs->exigerLeCouple($classeId, $matiere?->id);
-        $responsable = $this->responsables->pourLaCreation($author, $classeId, $matiere?->id);
+        $responsable = $this->responsable($author, $payload, $classeId, $matiere?->id);
         $attributs = $this->attributsDeLaSeance($author, $responsable, $payload, $classeId, $matiere, $debut, $fin);
         // La porte de l'API refuse un compte sans établissement : l'entier est celui de l'école.
         $creneau = $this->conflits->creneau(
@@ -101,6 +110,34 @@ final class LocalSeanceCreator implements CreationDeSeance
         }
 
         return $seance;
+    }
+
+    public function responsablesEligibles(User $gestion, ?int $classeId, ?int $matiereId): array
+    {
+        $classe = $this->attributs->classeDeLEtablissement($classeId, $gestion->institution_id);
+        $matiere = $this->attributs->matiereDeLEtablissement($matiereId, $gestion->institution_id);
+        $this->attributs->exigerLeCouple($classe, $matiere?->id);
+
+        return [
+            'eligibles' => array_values($this->eligibles->de((int) $gestion->institution_id, $classe, $matiere?->id)->all()),
+            'propose' => $this->responsables->pourLaCreation($gestion, $classe, $matiere?->id),
+        ];
+    }
+
+    /**
+     * Le responsable reçu, sinon celui que le serveur retient (#1941, point 3).
+     *
+     * @param  array<string, mixed>  $payload
+     *
+     * @throws BusinessException 422 `responsable_non_eligible`
+     */
+    private function responsable(User $author, array $payload, ?int $classeId, ?int $matiereId): ?User
+    {
+        if (! array_key_exists('responsable_id', $payload)) {
+            return $this->responsables->pourLaCreation($author, $classeId, $matiereId);
+        }
+
+        return $this->eligibles->choisi($author, (int) $author->institution_id, $classeId, $matiereId, $payload['responsable_id']);
     }
 
     /**

@@ -36,6 +36,11 @@ use Illuminate\Database\ConnectionInterface;
  * ne se gêne pas elle-même. Son enseignant est son responsable, à défaut son auteur
  * ({@see ResponsableDeSeance}, #1908) : une séance miroir sans l'un ni l'autre n'est
  * vérifiée que pour sa classe (dette déclarée en PR).
+ *
+ * #1941 (point 3) : le responsable se corrige sans recréer la séance. Reçu (`responsable_id`), il
+ * suit la règle de la création ({@see ResponsablesEligibles}), pour la classe FINALE et la matière ;
+ * absent, il ne change pas, même s'il n'est plus éligible. Un nouveau responsable doit être libre
+ * à ce créneau.
  */
 final class LocalModificationDeSeance implements ModificationDeSeance
 {
@@ -48,6 +53,7 @@ final class LocalModificationDeSeance implements ModificationDeSeance
         private readonly VisioActorAuthorization $acteurs,
         private readonly AttributsDeSeanceLocale $attributs,
         private readonly ConflitsDHoraire $conflits,
+        private readonly ResponsablesEligibles $eligibles,
         private readonly ConnectionInterface $db,
     ) {}
 
@@ -65,7 +71,7 @@ final class LocalModificationDeSeance implements ModificationDeSeance
         $forcer = filter_var($champs['forcer_conflit'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         $this->db->transaction(function () use ($seance, $acteur, $forcer): void {
-            if ($seance->isDirty(['date_seance', 'fin_seance', 'classe_id'])) {
+            if ($seance->isDirty(['date_seance', 'fin_seance', 'classe_id', 'responsable_id'])) {
                 $this->exigerLeCreneau($seance, $acteur, $forcer);
             }
             $seance->save();
@@ -148,6 +154,33 @@ final class LocalModificationDeSeance implements ModificationDeSeance
             $attributs['classe_id'] = $classeId;
         }
 
-        return $attributs;
+        return $attributs + $this->responsableRecu($seance, $acteur, $champs, $attributs);
+    }
+
+    /**
+     * Le responsable reçu, pour la classe finale (#1941, point 3) ; rien s'il n'est pas reçu.
+     *
+     * @param  array<string, mixed>  $champs
+     * @param  array<string, mixed>  $attributs  les attributs déjà modifiés
+     * @return array{responsable_id?: int|null}
+     *
+     * @throws BusinessException 422 `responsable_non_eligible`
+     */
+    private function responsableRecu(Seance $seance, User $acteur, array $champs, array $attributs): array
+    {
+        if (! array_key_exists('responsable_id', $champs)) {
+            return [];
+        }
+
+        $classe = array_key_exists('classe_id', $attributs) ? $attributs['classe_id'] : $seance->classe_id;
+        $responsable = $this->eligibles->choisi(
+            $acteur,
+            (int) $seance->institution_id,
+            is_numeric($classe) ? (int) $classe : null,
+            is_numeric($seance->matiere_id) ? (int) $seance->matiere_id : null,
+            $champs['responsable_id'],
+        );
+
+        return ['responsable_id' => $responsable?->id];
     }
 }

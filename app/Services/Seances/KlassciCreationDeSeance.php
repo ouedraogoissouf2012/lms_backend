@@ -20,7 +20,18 @@ final class KlassciCreationDeSeance implements CreationDeSeance
 {
     public function create(User $author, array $payload): Seance
     {
-        throw new BusinessException(
+        throw self::refus();
+    }
+
+    /** #1941 : le responsable d'une séance KLASSCI se choisit dans KLASSCI, comme la séance. */
+    public function responsablesEligibles(User $gestion, ?int $classeId, ?int $matiereId): array
+    {
+        throw self::refus();
+    }
+
+    private static function refus(): BusinessException
+    {
+        return new BusinessException(
             'Les séances de cette école se créent et se modifient dans KLASSCI.',
             403,
             null,

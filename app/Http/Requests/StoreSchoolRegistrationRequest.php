@@ -57,7 +57,6 @@ final class StoreSchoolRegistrationRequest extends FormRequest
             'type_etablissement' => ['nullable', 'string', Rule::in(array_column(TypeEtablissement::cases(), 'value'))],
             'type_etablissement_precision' => [
                 'nullable', 'string', 'max:191',
-                'required_if:type_etablissement,'.TypeEtablissement::Autre->value,
                 'prohibited_unless:type_etablissement,'.TypeEtablissement::Autre->value,
             ],
             'slug_souhaite' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9\-]+$/'],

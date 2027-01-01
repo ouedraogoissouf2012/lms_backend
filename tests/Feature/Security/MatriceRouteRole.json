@@ -917,6 +917,16 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/seances/responsables-eligibles": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
+        "superAdmin",
+        "supradmin"
+    ],
     "GET api/lms/seances/upcoming": "*",
     "GET api/lms/seances/{seanceId}/appel": [
         "enseignant",
@@ -1573,6 +1583,16 @@
         "teacher",
         "coordinateur",
         "coordinator",
+        "superAdmin",
+        "supradmin"
+    ],
+    "GET api/v1/lms/seances/responsables-eligibles": [
+        "enseignant",
+        "teacher",
+        "coordinateur",
+        "coordinator",
+        "admin",
+        "administrateur",
         "superAdmin",
         "supradmin"
     ],

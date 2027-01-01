@@ -10,7 +10,7 @@ use LogicException;
 
 /**
  * Les rappels de séance d'un compte sont-ils actifs (front#914, lms#1936, décision P8) ? Lu et écrit ICI seulement :
- * les Paramètres, le lien de désabonnement et, demain, l'envoi des rappels lisent la même ligne.
+ * les Paramètres, le lien de désabonnement et l'envoi des rappels (R6) lisent la même ligne.
  *
  * - Sans ligne, les rappels sont actifs : la décision n'existe qu'une fois prise.
  * - Toute lecture et toute écriture sont bornées EXPLICITEMENT au compte et à son établissement : la porte de
@@ -29,6 +29,34 @@ final class PreferencesDeRappel
             ->first(['id', 'rappels_de_seance']);
 
         return $ligne === null || $ligne->rappels_de_seance;
+    }
+
+    /**
+     * La forme EN LOT de {@see actifs()}, pour les envois (R6) : parmi `$comptes` de l'école `$ecole`, ceux qui ont
+     * coupé leurs rappels. Même règle : sans ligne, les rappels sont actifs.
+     *
+     * @param  list<int>  $comptes
+     * @return list<int>
+     */
+    public function coupesParmi(int $ecole, array $comptes): array
+    {
+        $coupes = [];
+        if ($comptes === []) {
+            return $coupes;
+        }
+
+        $lignes = PreferenceDeNotification::query()->withoutGlobalScopes()
+            ->where('institution_id', $ecole)
+            ->whereIn('user_id', $comptes)
+            ->where('rappels_de_seance', false)
+            ->pluck('user_id');
+        foreach ($lignes as $id) {
+            if (is_numeric($id)) {
+                $coupes[] = (int) $id;
+            }
+        }
+
+        return $coupes;
     }
 
     /** @return bool la préférence enregistrée */

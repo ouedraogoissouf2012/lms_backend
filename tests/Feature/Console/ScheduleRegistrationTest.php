@@ -134,6 +134,20 @@ final class ScheduleRegistrationTest extends TestCase
         $this->assertTrue($event->onOneServer);
     }
 
+    /**
+     * lms#1936 (R6) — les rappels de séance, chaque minute ; un seul passage à la fois, sur
+     * un seul serveur. La clé unique d'`envois_de_rappel` reste la garantie du seul envoi.
+     */
+    public function test_seance_reminders_run_every_minute_with_locks(): void
+    {
+        $event = $this->scheduledEvents()->get('rappeler-les-seances');
+
+        $this->assertNotNull($event, 'seances:rappeler doit être planifié (lms#1936).');
+        $this->assertSame('* * * * *', $event->expression);
+        $this->assertTrue($event->withoutOverlapping);
+        $this->assertTrue($event->onOneServer);
+    }
+
     public function test_recording_retention_runs_daily_with_explicit_apply(): void
     {
         $event = $this->scheduledEvents()->get('purge-visio-recordings');

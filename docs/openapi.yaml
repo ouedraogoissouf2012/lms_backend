@@ -12423,7 +12423,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/SeanceLocaleRefus'
         '403':
-          description: "Ecole creee depuis KLASSCI (`seance_managed_by_klassci`), ou role sans `seances.gerer`."
+          description: "Ecole creee depuis KLASSCI (`seance_managed_by_klassci`), ou role sans `seances.gerer`. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
           content:
             application/json:
               schema:

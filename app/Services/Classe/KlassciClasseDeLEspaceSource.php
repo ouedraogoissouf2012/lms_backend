@@ -20,4 +20,10 @@ final class KlassciClasseDeLEspaceSource implements ClasseDeLEspaceSource
             ->where('institution_id', $etablissement)
             ->find($locale);
     }
+
+    /** Une classe sans identité KLASSCI n'a aucun identifiant que {@see trouver()} accepterait. */
+    public function identifiant(Classe $classe): ?int
+    {
+        return is_numeric($classe->klassci_id) ? (int) $classe->klassci_id : null;
+    }
 }

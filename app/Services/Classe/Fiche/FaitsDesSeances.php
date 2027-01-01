@@ -72,6 +72,7 @@ final readonly class FaitsDesSeances
         $comptes = DB::table('esbtp_attendance')
             ->where('institution_id', $ecole)
             ->whereIn('seance_id', $seances)
+            ->whereIn('user_id', $eleves)
             ->where('status', 'connected')
             ->groupBy('seance_id')
             ->selectRaw('seance_id, count(distinct user_id) as connectes')

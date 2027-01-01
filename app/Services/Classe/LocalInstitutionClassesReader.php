@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Classe;
 
-use App\Http\Presenters\ElementDeStructureEnVue;
+use App\Http\Presenters\StatutEtRattachementDeClasse;
 use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\TrainingSession;
@@ -99,10 +99,8 @@ final class LocalInstitutionClassesReader implements InstitutionClassesReader
             'name' => $classe->libelle,
             'libelle' => $classe->libelle,
             'code' => $classe->code,
-            // #1648 B : la filière et le niveau LOCAUX, dans la forme du volet KLASSCI ; `null` sans rattachement.
-            'filiere' => ElementDeStructureEnVue::resume($classe->filiereLocale),
-            'niveau' => ElementDeStructureEnVue::resume($classe->niveauLocale),
-            'is_active' => $classe->archivee_le === null,
+            // #1648 B, #1911 : rattachement LOCAL et statut par l'archive, écrits une fois avec la fiche (#1957).
+            ...StatutEtRattachementDeClasse::de($classe),
             'periode' => $periode instanceof TrainingSession ? ['id' => $periode->id, 'libelle' => $periode->libelle] : null,
             'places_occupees' => is_numeric($compte['places_occupees'] ?? null) ? (int) $compte['places_occupees'] : 0,
             'places_totales' => CapaciteDeClasse::lue($classe),

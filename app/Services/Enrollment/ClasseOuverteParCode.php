@@ -76,7 +76,8 @@ final class ClasseOuverteParCode
             ->whereNull('archivee_le')
             ->first();
 
-        if (! $classe instanceof Classe) {
+        // SONDE #1977 : la Période close refuse de nouveau le code.
+        if (! $classe instanceof Classe || ($classe->trainingSession?->status->fermeLesInscriptions() ?? false)) {
             throw new BusinessException(self::REFUS, 404);
         }
 

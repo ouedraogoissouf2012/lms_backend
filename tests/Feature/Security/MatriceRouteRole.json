@@ -822,6 +822,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/lms/enseignant/classes/synthese": "*",
     "GET api/lms/enseignants": "*",
     "GET api/lms/enseignants/{enseignantId}/disponibilites": "*",
     "GET api/lms/enseignants/{enseignantId}/profil": "*",
@@ -1493,6 +1494,7 @@
         "superAdmin",
         "supradmin"
     ],
+    "GET api/v1/lms/enseignant/classes/synthese": "*",
     "GET api/v1/lms/enseignants": "*",
     "GET api/v1/lms/enseignants/{enseignantId}/disponibilites": "*",
     "GET api/v1/lms/enseignants/{enseignantId}/profil": "*",

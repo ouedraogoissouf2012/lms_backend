@@ -19,21 +19,33 @@ final class LocalesPresencesDeLEleve implements PresencesDeLEleve
     /** @return array<int, AttendanceMark> */
     public function marques(User $eleve, array $seanceIds): array
     {
-        $marques = array_fill_keys($seanceIds, AttendanceMark::Absent);
-        if ($seanceIds === []) {
+        $parSeance = is_int($eleve->institution_id) ? $this->marquesDesEleves($eleve->institution_id, [$eleve->id], $seanceIds) : [];
+        $marques = [];
+        foreach ($seanceIds as $seanceId) {
+            $marques[$seanceId] = $parSeance[$seanceId][$eleve->id] ?? AttendanceMark::Absent;
+        }
+
+        return $marques;
+    }
+
+    /** @return array<int, array<int, AttendanceMark>> */
+    public function marquesDesEleves(int $ecole, array $eleveIds, array $seanceIds): array
+    {
+        $marques = array_fill_keys($seanceIds, array_fill_keys($eleveIds, AttendanceMark::Absent));
+        if ($seanceIds === [] || $eleveIds === []) {
             return $marques;
         }
 
         $lignes = DB::table('esbtp_attendance as a')
-            ->where('a.institution_id', $eleve->institution_id)
-            ->where('a.user_id', $eleve->id)
+            ->where('a.institution_id', $ecole)
+            ->whereIn('a.user_id', $eleveIds)
             ->whereIn('a.seance_id', $seanceIds)
-            ->selectRaw('a.seance_id, '.PresenceRetenue::expression('a.mark', 'a.status').' as marque')
+            ->selectRaw('a.seance_id, a.user_id, '.PresenceRetenue::expression('a.mark', 'a.status').' as marque')
             ->get();
         foreach ($lignes as $ligne) {
             $marque = is_string($ligne->marque ?? null) ? AttendanceMark::tryFrom($ligne->marque) : null;
-            if ($marque !== null && is_numeric($ligne->seance_id ?? null)) {
-                $marques[(int) $ligne->seance_id] = $marque;
+            if ($marque !== null && is_numeric($ligne->seance_id ?? null) && is_numeric($ligne->user_id ?? null)) {
+                $marques[(int) $ligne->seance_id][(int) $ligne->user_id] = $marque;
             }
         }
 

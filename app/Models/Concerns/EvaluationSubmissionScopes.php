@@ -85,6 +85,40 @@ trait EvaluationSubmissionScopes
     }
 
     /**
+     * frontend_lms#913 (F4a) : la forme EN LOT de {@see scopeOwnedBy()}, pour les élèves `$eleves` de l'école
+     * `$etablissement` : la même règle (l'auteur, sinon, sans auteur, l'identifiant KLASSCI ; l'établissement filtré ici,
+     * explicitement ; un établissement nul ne ramène rien). Les deux formes sont liées par un test d'équivalence
+     * (`CopiesDesElevesEnLotTest`). La copie se rattache à son élève par `student_id`, sinon par
+     * son identifiant KLASSCI.
+     *
+     * @param  Builder<EvaluationSubmission>  $query
+     * @param  iterable<User>  $eleves
+     * @return Builder<EvaluationSubmission>
+     */
+    public function scopeOwnedByAny(Builder $query, ?int $etablissement, iterable $eleves): Builder
+    {
+        [$auteurs, $klassci] = [[], []];
+        foreach ($eleves as $eleve) {
+            if (is_int($eleve->getKey())) {
+                $auteurs[] = $eleve->getKey();
+            }
+            if ($eleve->klassci_id !== null) {
+                $klassci[] = $eleve->klassci_id;
+            }
+        }
+        if ($etablissement === null || $auteurs === []) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query
+            ->where($query->qualifyColumn('institution_id'), $etablissement)
+            ->where(fn (Builder $q) => $q->whereIn($query->qualifyColumn('student_id'), $auteurs)
+                ->when($klassci !== [], fn (Builder $k) => $k->orWhere(fn (Builder $davant) => $davant
+                    ->whereNull($query->qualifyColumn('student_id'))
+                    ->whereIn($query->qualifyColumn('klassci_etudiant_id'), $klassci))));
+    }
+
+    /**
      * Les copies à synchroniser vers KLASSCI (D540) : remises, hors entraînement. Seul lieu du filtre.
      *
      * @param  Builder<EvaluationSubmission>  $query

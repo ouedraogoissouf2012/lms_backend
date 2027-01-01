@@ -23,6 +23,7 @@ use Illuminate\Support\Carbon;
  * @property EtatDuRappel $etat
  * @property MotifDuRappel|null $motif
  * @property Carbon $created_at
+ * @property Carbon|null $updated_at
  */
 final class EnvoiDeRappel extends Model
 {

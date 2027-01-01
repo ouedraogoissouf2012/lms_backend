@@ -44,7 +44,13 @@ final class PresenceRetenue
 
     public static function estPresente(ESBTPAttendance $ligne): bool
     {
-        return in_array(self::de($ligne), self::MARQUES_PRESENTES, true);
+        return self::compteePresente(self::de($ligne));
+    }
+
+    /** Une marque retenue compte-t-elle présent (frontend_lms#913, F4a : les chiffres de la fiche) ? */
+    public static function compteePresente(?AttendanceMark $marque): bool
+    {
+        return in_array($marque, self::MARQUES_PRESENTES, true);
     }
 
     /**

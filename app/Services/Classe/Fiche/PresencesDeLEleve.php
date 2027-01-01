@@ -19,4 +19,15 @@ interface PresencesDeLEleve
      * @return array<int, AttendanceMark>|null par séance ; `null` si l'école n'a pas de présences lisibles
      */
     public function marques(User $eleve, array $seanceIds): ?array;
+
+    /**
+     * frontend_lms#913 (F4a) : la même règle pour les élèves d'une classe, en une requête ; {@see marques()} en est le
+     * cas d'un seul élève.
+     *
+     * @param  list<int>  $eleveIds
+     * @param  list<int>  $seanceIds  ids locaux
+     * @return array<int, array<int, AttendanceMark>>|null par séance puis par élève ; `null` si l'école n'a pas de
+     *                                                     présences lisibles
+     */
+    public function marquesDesEleves(int $ecole, array $eleveIds, array $seanceIds): ?array;
 }

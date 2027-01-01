@@ -22,7 +22,7 @@ final class LignesDesSeances
 
     /**
      * @param  list<SeanceDuProgramme>  $seances
-     * @return list<array{quand: CarbonImmutable, ligne: array<string, mixed>}>
+     * @return list<array{quand: CarbonImmutable, seance: SeanceDuProgramme, ligne: array<string, mixed>}>
      */
     public function de(array $seances, User $lecteur, ?PresencesDeLEleve $presences, CarbonInterface $maintenant): array
     {
@@ -36,7 +36,7 @@ final class LignesDesSeances
         foreach ($seances as $seance) {
             $statut = StatutDeSeance::de($seance, $maintenant);
             $marque = $statut === StatutDeSeance::Terminee ? ($marques[$seance->seance->id] ?? null) : null;
-            $lignes[] = ['quand' => $seance->debut, 'ligne' => [
+            $lignes[] = ['quand' => $seance->debut, 'seance' => $seance, 'ligne' => [
                 'id' => $seance->identifiant,
                 'titre' => $seance->seance->titre,
                 'matiere' => $seance->seance->matiere_nom,
@@ -49,6 +49,7 @@ final class LignesDesSeances
                 'statut' => $statut->value,
                 'assiduite' => $marque === null ? null : Assiduite::depuis($marque, $seance->facultative())->value,
                 'enregistrement' => $enregistrements[$seance->seance->id] ?? null,
+                'chiffres' => null,
             ]];
         }
 

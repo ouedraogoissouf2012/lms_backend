@@ -6977,7 +6977,7 @@ components:
     SeanceDuProgramme:
       type: object
       additionalProperties: false
-      required: [id, titre, matiere, enseignant, debut, fin, fin_estimee, facultative, visio, statut, assiduite, enregistrement]
+      required: [id, titre, matiere, enseignant, debut, fin, fin_estimee, facultative, visio, statut, assiduite, enregistrement, chiffres]
       properties:
         id:
           type: integer
@@ -7036,10 +7036,74 @@ components:
             ouvert:
               type: boolean
               nullable: true
+        chiffres:
+          type: object
+          nullable: true
+          description: |
+            frontend_lms#913 (F4a). Pour la gestion, sur toutes les seances ; pour le formateur, sur SES
+            seances seulement ; null sinon (seance d un collegue, apprenant). Les eleves sont ceux de la
+            classe aujourd hui. `connectes` : seance en direct. `presents` et `absents` : seance terminee,
+            ecole creee depuis le LMS (null en ecole KLASSCI) ; une seance facultative n a pas d absents.
+            `ouvert_par` et `ouvert_le` : enregistrement disponible (premiere ouverture du chapitre).
+            `rappels` : eleves a qui un rappel est parti, chaque palier a son premier envoi, eleves qui ont
+            coupe leurs rappels aujourd hui.
+          additionalProperties: false
+          required: [effectif, connectes, presents, absents, ouvert_par, rappels]
+          properties:
+            effectif:
+              type: integer
+            connectes:
+              type: integer
+              nullable: true
+            presents:
+              type: integer
+              nullable: true
+            absents:
+              type: array
+              nullable: true
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, nom, justifiee, ouvert_le]
+                properties:
+                  id:
+                    type: integer
+                  nom:
+                    type: string
+                  justifiee:
+                    type: boolean
+                  ouvert_le:
+                    type: string
+                    format: date-time
+                    nullable: true
+            ouvert_par:
+              type: integer
+              nullable: true
+            rappels:
+              type: object
+              additionalProperties: false
+              required: [destinataires, coupes, envois]
+              properties:
+                destinataires:
+                  type: integer
+                coupes:
+                  type: integer
+                envois:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [palier_minutes, envoye_le]
+                    properties:
+                      palier_minutes:
+                        type: integer
+                      envoye_le:
+                        type: string
+                        format: date-time
     EvaluationDuProgramme:
       type: object
       additionalProperties: false
-      required: [id, titre, matiere, enseignant, en_ligne, ouverture, fin, duree_minutes, coefficient, statut, note_sur_20]
+      required: [id, titre, matiere, enseignant, en_ligne, ouverture, fin, duree_minutes, coefficient, statut, note_sur_20, chiffres]
       properties:
         id:
           type: integer
@@ -7077,6 +7141,26 @@ components:
           type: number
           nullable: true
           description: "La note de la copie corrigee de l apprenant, si les resultats sont visibles."
+        chiffres:
+          type: object
+          nullable: true
+          description: |
+            frontend_lms#913 (F4a). Pour la gestion, sur toutes les evaluations ; pour le formateur, sur
+            celles dont il est l auteur ; null sinon. Une copie remise (hors entrainement) retenue par
+            eleve de la classe : `rendus`, `a_corriger` (encore soumises), `moyenne_sur_20` des copies
+            corrigees, meme si les resultats ne sont pas encore visibles des eleves.
+          additionalProperties: false
+          required: [effectif, rendus, a_corriger, moyenne_sur_20]
+          properties:
+            effectif:
+              type: integer
+            rendus:
+              type: integer
+            a_corriger:
+              type: integer
+            moyenne_sur_20:
+              type: number
+              nullable: true
     DecrochageDeClasse:
       type: object
       additionalProperties: false

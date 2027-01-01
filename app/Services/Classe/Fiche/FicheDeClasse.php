@@ -17,6 +17,9 @@ use Carbon\CarbonImmutable;
  * la gestion ({@see AccesALaFicheDeClasse}) : l'en-tête (enseignants, période, charge par semaine, effectif) et le
  * programme semaine par semaine (séances et évaluations).
  *
+ * Pour le personnel, chaque séance et chaque évaluation qu'il peut chiffrer porte ses chiffres (F4a,
+ * {@see ChiffresDesSeances}, {@see ChiffresDesEvaluations}) ; pour l'apprenant, `chiffres` vaut toujours `null`.
+ *
  * Tout est lu sur le LMS et ses miroirs, sans appel KLASSCI. Le nombre de requêtes ne dépend ni du nombre de séances,
  * ni d'évaluations, ni d'enregistrements, ni d'élèves : chaque lecture est faite en lot.
  */
@@ -27,6 +30,8 @@ final class FicheDeClasse
         private readonly LignesDesSeances $lignes,
         private readonly EvaluationsPourLEleve $evaluations,
         private readonly ElevesDeLaClasse $eleves,
+        private readonly ChiffresDesSeances $chiffresDesSeances,
+        private readonly ChiffresDesEvaluations $chiffresDesEvaluations,
     ) {}
 
     /**
@@ -45,12 +50,18 @@ final class FicheDeClasse
         $seances = $volet->seances->dans($classe, $fenetre->debutUtc(), $fenetre->finUtc());
         $evaluations = $this->evaluations->de($volet->evaluations, $classe, $apprenant, $fenetre->debutUtc(), $fenetre->finUtc(), $maintenant);
         $lignes = $this->lignes->de($seances, $lecteur, $apprenant === null ? null : $volet->presences, $maintenant);
+        $eleves = $this->eleves->de($classe, $classe->institution_id);
+        $ecole = $classe->institution_id;
+        if ($apprenant === null && is_int($ecole)) {
+            $lignes = $this->chiffresDesSeances->poser($lignes, $eleves, $ecole, $lecteur, $role, $volet->presences);
+            $evaluations = $this->chiffresDesEvaluations->poser($evaluations, $eleves, $ecole, $lecteur, $role);
+        }
 
         return [
             'classe' => [
                 'id' => $identifiant,
                 'libelle' => $classe->libelle,
-                'effectif' => $this->eleves->de($classe, $classe->institution_id)->count(),
+                'effectif' => $eleves->count(),
             ],
             'lecteur' => $role->value,
             'fuseau' => $fuseau->value,

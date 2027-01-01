@@ -28,14 +28,14 @@ use Carbon\CarbonInterface;
  */
 final class EvaluationsPourLEleve
 {
-    /** @return list<array{quand: CarbonImmutable, ligne: array<string, mixed>}> par ouverture, puis id */
+    /** @return list<array{quand: CarbonImmutable, evaluation: Evaluation, ligne: array<string, mixed>}> par ouverture, puis id */
     public function de(EvaluationsDeLaClasse $volet, Classe $classe, ?User $apprenant, CarbonInterface $du, CarbonInterface $au, CarbonInterface $maintenant): array
     {
         $evaluations = $volet->de($classe)
             ->whereBetween('date_evaluation', [$du, $au])
             ->orderBy('date_evaluation')
             ->orderBy('id')
-            ->get(['id', 'titre', 'matiere_nom', 'enseignant_nom', 'is_online', 'status', 'date_evaluation', 'deadline_at', 'duree_minutes', 'coefficient', 'show_results']);
+            ->get(['id', 'titre', 'matiere_nom', 'enseignant_nom', 'is_online', 'status', 'date_evaluation', 'deadline_at', 'duree_minutes', 'coefficient', 'show_results', 'institution_id', 'enseignant_id', 'klassci_enseignant_id']);
         $copies = $apprenant === null ? [] : self::copies($apprenant, $evaluations->modelKeys());
 
         $lues = [];
@@ -45,7 +45,7 @@ final class EvaluationsPourLEleve
                 continue;
             }
             $copie = $copies[$evaluation->id] ?? null;
-            $lues[] = ['quand' => CarbonImmutable::instance($ouverture)->utc(), 'ligne' => [
+            $lues[] = ['quand' => CarbonImmutable::instance($ouverture)->utc(), 'evaluation' => $evaluation, 'ligne' => [
                 'id' => $evaluation->id,
                 'titre' => $evaluation->titre,
                 'matiere' => $evaluation->matiere_nom,
@@ -58,6 +58,7 @@ final class EvaluationsPourLEleve
                 'statut' => self::statut($evaluation, $copie, $apprenant !== null, $maintenant),
                 'note_sur_20' => $copie !== null && $copie->status === 'corrige' && ResultatsVisibles::pour($evaluation) && is_numeric($copie->note_sur_20)
                     ? (float) $copie->note_sur_20 : null,
+                'chiffres' => null,
             ]];
         }
 
@@ -81,8 +82,7 @@ final class EvaluationsPourLEleve
     }
 
     /**
-     * La copie remise de l'apprenant pour chaque évaluation, en une requête : une corrigée l'emporte sur une soumise,
-     * la plus récente sinon.
+     * La copie remise de l'apprenant pour chaque évaluation, en une requête, retenue par {@see CopiesRetenues}.
      *
      * @param  array<int, mixed>  $evaluationIds
      * @return array<int, EvaluationSubmission>
@@ -92,18 +92,12 @@ final class EvaluationsPourLEleve
         if ($evaluationIds === []) {
             return [];
         }
-        $retenues = [];
+
         $copies = EvaluationSubmission::query()->aSynchroniser()->ownedBy($apprenant)
             ->whereIn('evaluation_id', $evaluationIds)
             ->orderBy('id')
             ->get(['id', 'evaluation_id', 'status', 'note_sur_20']);
-        foreach ($copies as $copie) {
-            $deja = $retenues[$copie->evaluation_id] ?? null;
-            if ($deja === null || $copie->status === 'corrige' || $deja->status !== 'corrige') {
-                $retenues[$copie->evaluation_id] = $copie;
-            }
-        }
 
-        return $retenues;
+        return CopiesRetenues::parCle($copies, static fn (EvaluationSubmission $copie): int => $copie->evaluation_id);
     }
 }

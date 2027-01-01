@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Enums\TypeEtablissement;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * Validation de la demande publique d'ouverture d'école (#803, ADR-803-01).
@@ -26,6 +28,12 @@ use Illuminate\Foundation\Http\FormRequest;
  * jamais réservé, et une vérification d'unicité laisserait croire le contraire.
  * Seule sa FORME est bornée, pour que le supradmin n'ait pas à la corriger.
  *
+ * ## Le type d'établissement, accepté mais pas encore exigé (#1976)
+ *
+ * `type_etablissement` prend une valeur de {@see TypeEtablissement}, et `type_etablissement_precision` n'est
+ * admis, et alors exigé, qu'avec `autre`. Le type n'est PAS encore obligatoire : le front en ligne ne l'envoie
+ * pas, et l'exiger avant son déploiement rendrait une 422 à chaque demande. Il le deviendra ensuite.
+ *
  * @see docs/adr/2026-09-15-803-01-demande-publique.md
  */
 final class StoreSchoolRegistrationRequest extends FormRequest
@@ -45,6 +53,13 @@ final class StoreSchoolRegistrationRequest extends FormRequest
             'email_demandeur' => ['required', 'email', 'max:191'],
             'telephone_demandeur' => ['nullable', 'string', 'max:40'],
             'nom_ecole' => ['required', 'string', 'max:191'],
+            // `Rule::in` plutôt que `Rule::enum` : le message français se clé sur `in`, pas sur un nom de classe.
+            'type_etablissement' => ['nullable', 'string', Rule::in(array_column(TypeEtablissement::cases(), 'value'))],
+            'type_etablissement_precision' => [
+                'nullable', 'string', 'max:191',
+                'required_if:type_etablissement,'.TypeEtablissement::Autre->value,
+                'prohibited_unless:type_etablissement,'.TypeEtablissement::Autre->value,
+            ],
             'slug_souhaite' => ['nullable', 'string', 'max:50', 'regex:/^[a-z0-9\-]+$/'],
             'usage_prevu' => ['required', 'string', 'min:10', 'max:2000'],
         ];
@@ -58,6 +73,9 @@ final class StoreSchoolRegistrationRequest extends FormRequest
         return [
             'usage_prevu.required' => 'Décrivez brièvement les formations que vous comptez animer.',
             'usage_prevu.min' => 'Quelques mots de plus nous aideront à traiter votre demande.',
+            'type_etablissement.in' => 'Choisissez le type de votre établissement dans la liste.',
+            'type_etablissement_precision.required_if' => 'Précisez le type de votre établissement.',
+            'type_etablissement_precision.prohibited_unless' => 'La précision ne s\'emploie qu\'avec le type « Autre ».',
             'slug_souhaite.regex' => 'L\'identifiant souhaité ne peut contenir que des lettres minuscules, des chiffres et des tirets.',
         ];
     }

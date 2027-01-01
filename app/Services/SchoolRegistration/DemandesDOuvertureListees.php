@@ -26,10 +26,13 @@ final class DemandesDOuvertureListees
     /**
      * Les colonnes qu'une ligne montre, dans l'ordre où elles sortent : une LISTE FERMÉE. Rien d'autre ne sort,
      * ni `institution_id`, ni `decide_par_user_id`, ni `activation_token_id`.
+     *
+     * #1976 : `type_etablissement` et sa précision suivent le nom de l'école ; nuls pour une demande antérieure.
      */
     public const CHAMPS = [
-        'id', 'nom_demandeur', 'email_demandeur', 'telephone_demandeur', 'nom_ecole', 'slug_souhaite',
-        'usage_prevu', 'created_at', 'statut', 'decide_le', 'motif_refus',
+        'id', 'nom_demandeur', 'email_demandeur', 'telephone_demandeur', 'nom_ecole', 'type_etablissement',
+        'type_etablissement_precision', 'slug_souhaite', 'usage_prevu', 'created_at', 'statut', 'decide_le',
+        'motif_refus',
     ];
 
     /** @return LengthAwarePaginator<int, SchoolRegistrationRequest> */

@@ -41,8 +41,9 @@ final class DemandesDOuvertureContractTest extends TestCase
     private const VALIDATION = '/admin/school-requests/{schoolRequest}/validate';
 
     private const CLES_D_UNE_LIGNE = [
-        'id', 'nom_demandeur', 'email_demandeur', 'telephone_demandeur', 'nom_ecole', 'slug_souhaite', 'usage_prevu',
-        'created_at', 'statut', 'decide_le', 'motif_refus', 'activation_envoi',
+        'id', 'nom_demandeur', 'email_demandeur', 'telephone_demandeur', 'nom_ecole', 'type_etablissement',
+        'type_etablissement_precision', 'slug_souhaite', 'usage_prevu', 'created_at', 'statut', 'decide_le', 'motif_refus',
+        'activation_envoi',
     ];
 
     protected function setUp(): void

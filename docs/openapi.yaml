@@ -3463,7 +3463,7 @@ components:
     SchoolRequestListItem:
       type: object
       additionalProperties: false
-      required: [id, nom_demandeur, email_demandeur, telephone_demandeur, nom_ecole, slug_souhaite, usage_prevu, created_at, statut, decide_le, motif_refus, activation_envoi]
+      required: [id, nom_demandeur, email_demandeur, telephone_demandeur, nom_ecole, type_etablissement, type_etablissement_precision, slug_souhaite, usage_prevu, created_at, statut, decide_le, motif_refus, activation_envoi]
       properties:
         id:
           type: integer
@@ -3476,6 +3476,15 @@ components:
           nullable: true
         nom_ecole:
           type: string
+        type_etablissement:
+          type: string
+          nullable: true
+          enum: [universite_ou_grande_ecole, superieur_prive, lycee_ou_college, centre_de_formation_professionnelle, autre, null]
+          description: "#1976 — `null` pour une demande deposee sans type, dont toutes celles d'avant #1976 : l'ecran l'affiche « non renseigne »."
+        type_etablissement_precision:
+          type: string
+          nullable: true
+          description: "#1976 — le texte d'`autre` ; `null` pour tout autre type."
         slug_souhaite:
           type: string
           nullable: true
@@ -4603,6 +4612,28 @@ components:
           type: string
           maxLength: 191
           example: "Cabinet Kouassi Formation"
+        type_etablissement:
+          type: string
+          nullable: true
+          enum: [universite_ou_grande_ecole, superieur_prive, lycee_ou_college, centre_de_formation_professionnelle, autre, null]
+          description: |
+            #1976 (frontend_lms#865 E01). Liste courte decidee le 01/01/2027 :
+            `universite_ou_grande_ecole` (Universite ou grande ecole), `superieur_prive` (Etablissement
+            d'enseignement superieur prive : BTS, licence), `lycee_ou_college` (Lycee ou college),
+            `centre_de_formation_professionnelle` (Centre de formation professionnelle), `autre` (Autre,
+            a preciser). Une valeur hors liste rend une 422.
+
+            Accepte mais PAS ENCORE exige : le front en ligne ne l'envoie pas. Il deviendra obligatoire
+            une fois le front deploye.
+          example: "superieur_prive"
+        type_etablissement_precision:
+          type: string
+          nullable: true
+          maxLength: 191
+          description: |
+            #1976 — le texte libre d'`autre`. Exige avec `autre` (422 sinon) ; refuse avec tout autre
+            type, ou sans type (422).
+          example: "Institut de formation des enseignants"
         slug_souhaite:
           type: string
           maxLength: 50

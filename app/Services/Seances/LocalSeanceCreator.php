@@ -37,6 +37,10 @@ use RuntimeException;
  * avec les séances de son enseignant ou celles de la classe est refusé
  * ({@see ConflitsDHoraire}), sous verrou, dans la transaction de l'écriture.
  *
+ * ## La séance facultative (#913)
+ *
+ * Absent, le drapeau reste faux : une séance est obligatoire sauf mention contraire.
+ *
  * ## L'auteur et le responsable (#1908)
  *
  * L'auteur reste `created_by`, pour la traçabilité. L'enseignant de la séance est son
@@ -121,6 +125,8 @@ final class LocalSeanceCreator implements CreationDeSeance
             'date_seance' => $debut,
             'fin_seance' => $fin,
             'type_seance' => $payload['type_seance'] ?? null,
+            // La règle `boolean` admet true, 1 et "1" : les trois rendent la séance facultative.
+            'facultative' => filter_var($payload['facultative'] ?? false, FILTER_VALIDATE_BOOLEAN),
             // Avec un id, le libellé de la matière fait foi : le nom libre est ignoré.
             'matiere_id' => $matiere?->id,
             'matiere_nom' => $matiere !== null ? $matiere->libelle : $nomLibre,

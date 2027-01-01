@@ -246,6 +246,7 @@ final class TeachingSeancesFetcher
             'heure_fin_estimee' => false,
             'salle' => $prog['salle'] ?? null,
             'type_seance' => TypeDeSeance::depuisKlassci($seance['type_cours'] ?? null)?->value, // #1668
+            'facultative' => false, // #913 : KLASSCI ne connaît pas la séance facultative
             // Ajouter structure programmation pour cohérence avec autres endpoints
             // Heures réalignées sur la date de la séance ; fin rendue par KLASSCI.
             'programmation' => SeanceProgrammationNormalizer::blocKlassci($prog),

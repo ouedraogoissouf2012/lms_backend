@@ -6,6 +6,7 @@ namespace Tests\Feature\LMS\Seances;
 
 use App\Enums\TypeDeSeance;
 use App\Models\Institution;
+use App\Models\Seance;
 use App\Models\User;
 use App\Services\KlassciProxyService;
 use App\Services\Seances\TeachingSeancesFetcher;
@@ -121,6 +122,17 @@ final class TeachingSeancesEmploiTempsSourceTest extends TestCase
     public function test_the_klassci_type_cours_is_exposed_as_type_seance(): void
     {
         self::assertSame('td', $this->fetch()->first()['type_seance']);
+    }
+
+    /**
+     * #913 : une séance KLASSCI n'est jamais facultative, ni par sa charge ni par une ligne
+     * miroir qui le dirait (école basculée de l'autonomie vers KLASSCI).
+     */
+    public function test_une_seance_klassci_n_est_jamais_facultative(): void
+    {
+        Seance::factory()->for($this->institution)->create(['klassci_seance_id' => 5001, 'facultative' => true]);
+
+        self::assertFalse($this->fetch()->first()['facultative'] ?? null);
     }
 
     /**

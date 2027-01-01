@@ -30,8 +30,8 @@ final class RecordingConsentGuard
     }
 
     /**
-     * La même règle, lue par l'identifiant du compte et de la séance : celle de
-     * {@see DiffusionDesEnregistrements}, qui ne charge ni le lanceur ni la séance (#1917).
+     * La même règle, lue par l'identifiant du compte et de la séance (#1917). Elle délègue à la forme
+     * en lot : une seule règle ({@see ConsentementsLus}).
      */
     public function grantedByAccount(
         int $userId,
@@ -39,21 +39,51 @@ final class RecordingConsentGuard
         ?int $seanceId = null,
         ?DateTimeInterface $at = null,
     ): bool {
-        $query = Consent::query()
-            ->where('user_id', $userId)
-            ->where('purpose', $purpose->value)
-            ->where('granted_at', '<=', $at ?? now())
-            ->orderByDesc('id');
+        return $this->grantedByAccounts([$userId], [$purpose], $seanceId === null ? null : [$seanceId], $at)
+            ->accorde($userId, $purpose, $seanceId);
+    }
 
-        if ($seanceId !== null) {
-            $query->where(function ($q) use ($seanceId): void {
-                $q->where('seance_id', $seanceId)->orWhereNull('seance_id');
-            });
+    /**
+     * frontend_lms#913 (F1) — la règle pour plusieurs comptes, finalités et séances, en UNE requête :
+     * {@see ReglesDesEnregistrements} la lit pour toute une classe (décrochage, listes de chapitres).
+     *
+     * @param  list<int>  $userIds
+     * @param  list<ConsentPurpose>  $purposes
+     * @param  list<int>|null  $seanceIds  `null` : toutes séances confondues
+     */
+    public function grantedByAccounts(
+        array $userIds,
+        array $purposes,
+        ?array $seanceIds,
+        ?DateTimeInterface $at = null,
+    ): ConsentementsLus {
+        $lignes = [];
+        if ($userIds !== [] && $purposes !== [] && $seanceIds !== []) {
+            $query = Consent::query()
+                ->whereIn('user_id', $userIds)
+                ->whereIn('purpose', array_map(static fn (ConsentPurpose $p): string => $p->value, $purposes))
+                ->where('granted_at', '<=', $at ?? now())
+                ->orderByDesc('id');
+            if ($seanceIds !== null) {
+                $query->where(function ($q) use ($seanceIds): void {
+                    $q->whereIn('seance_id', $seanceIds)->orWhereNull('seance_id');
+                });
+            }
+            foreach ($query->get(['id', 'user_id', 'seance_id', 'purpose', 'granted', 'revoked_at']) as $consent) {
+                // Entiers explicites : la règle compare les séances à l'identique, sous MySQL comme SQLite.
+                $lignes[(int) $consent->user_id][$consent->purpose->value][] = [
+                    'seance' => $consent->seance_id === null ? null : (int) $consent->seance_id,
+                    'accorde' => $consent->granted === true && $consent->revoked_at === null,
+                ];
+            }
         }
 
-        $latest = $query->first();
-
-        return $latest instanceof Consent && $latest->granted === true && $latest->revoked_at === null;
+        return new ConsentementsLus(
+            $lignes,
+            array_fill_keys($userIds, true),
+            $purposes,
+            $seanceIds === null ? null : array_fill_keys($seanceIds, true),
+        );
     }
 
     /**

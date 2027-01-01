@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Classe;
 
 use App\Enums\ClasseEtudiantStatut;
+use App\Http\Presenters\StatutEtRattachementDeClasse;
 use App\Models\Classe;
 use App\Models\Matiere;
 use App\Models\User;
@@ -121,8 +122,8 @@ final class LocalClasseDetailsReader implements ClasseDetailsReader, ClasseEtudi
                     'id' => $classe->id,
                     'name' => $classe->libelle,
                     'code' => $classe->code,
-                    'filiere' => null,
-                    'niveau' => null,
+                    // #1957 : le statut et le rattachement que la liste rend pour la même classe.
+                    ...StatutEtRattachementDeClasse::de($classe),
                 ],
                 // L'effectif reste visible de tous ; la LISTE, du personnel
                 // seulement (GHSA-gg7j).

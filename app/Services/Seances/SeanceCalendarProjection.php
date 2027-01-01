@@ -47,6 +47,7 @@ final class SeanceCalendarProjection
             // ou vide : rien n'est inventé, pas même le nom de la matière.
             'titre' => is_string($seance->titre) && $seance->titre !== '' ? $seance->titre : null,
             'type_seance' => $seance->type_seance?->value, // #1668 : la ligne, ou null
+            'facultative' => $identite->facultative, // #913 : selon le type d'école (SeanceIdentite)
             'date_seance' => $start?->format('Y-m-d'),
             'date_debut' => $startIso,
             'date_fin' => $endIso,

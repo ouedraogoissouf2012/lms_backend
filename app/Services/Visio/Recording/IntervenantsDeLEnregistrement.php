@@ -12,6 +12,7 @@ use App\Models\SeanceRecording;
 use App\Models\SeanceRecordingIntervenant;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Visio\StatutDeModerateur;
 use App\Services\Visio\VisioActorAuthorization;
 
 /**
@@ -23,7 +24,8 @@ use App\Services\Visio\VisioActorAuthorization;
  * l'enregistrement. Ses retraits ultérieurs comptent alors comme ceux du lanceur
  * ({@see ReglesDesEnregistrements}).
  *
- * Le modérateur est celui du jeton de la salle : l'enseignant de la séance ou la gestion
+ * Le modérateur est celui du jeton de la salle ({@see StatutDeModerateur}, #1926) : l'enseignant de la séance, ou
+ * la gestion qui a accordé sa Captation. Lui seul donne la parole ; la liste reste lisible par toute la gestion
  * ({@see VisioActorAuthorization::canManage()}). Un « présent » est un apprenant connecté à la visio
  * (`esbtp_attendance.status = connected`, observateurs exclus).
  */
@@ -33,6 +35,7 @@ final class IntervenantsDeLEnregistrement
         private readonly VisioActorAuthorization $autorisation,
         private readonly RecordingConsentGuard $consents,
         private readonly AuditLogger $audit,
+        private readonly StatutDeModerateur $statut,
     ) {}
 
     /**
@@ -108,6 +111,11 @@ final class IntervenantsDeLEnregistrement
         $refus = $this->refusDuModerateur($seance, $moderateur);
         if ($refus !== null || $seance === null) {
             return $refus ?? self::refus(404, 'Seance non trouvee', 'seance_introuvable');
+        }
+
+        // #1926 : donner la parole est un pouvoir de moderation ; il suit le statut du claim `moderator`.
+        if (! $this->statut->modere($seance, $moderateur)) {
+            return self::refus(403, 'Sans votre Captation, vous ne moderez pas la salle : vous ne pouvez pas donner la parole.', 'moderateur_sans_captation');
         }
 
         $enCours = $this->enregistrementEnCours($seance);

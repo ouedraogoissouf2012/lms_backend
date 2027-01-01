@@ -95,6 +95,8 @@ final class SeanceDetailQueryService implements SeanceDetailReader
             }
             [$seance, $matiereInfo] = $fallback;
         }
+        // #913 : KLASSCI ne connaît pas la séance facultative ; la ligne lue en repli non plus.
+        $seance['facultative'] = false;
 
         // 3. Duree AFFICHEE et fenetre d'OUVERTURE : deux questions distinctes,
         //    deleguees a un collaborateur dedie (#870).

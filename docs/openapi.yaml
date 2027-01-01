@@ -1358,14 +1358,11 @@ components:
                 code:
                   type: string
                   nullable: true
+                # #1969 : le rattachement LOCAL de la classe, dans la forme de sa fiche ; `null` sans rattachement.
                 filiere:
-                  type: object
-                  nullable: true
-                  description: "Toujours null : le LMS ne tient pas la filiere."
+                  $ref: '#/components/schemas/StructureRattachee'
                 niveau:
-                  type: object
-                  nullable: true
-                  description: "Toujours null : le LMS ne tient pas le niveau."
+                  $ref: '#/components/schemas/StructureRattachee'
             cours:
               type: array
               items:
@@ -1791,7 +1788,39 @@ components:
                 La classe. L en-tete lit `id`, `name` (ou `libelle`, `nom`),
                 `code`, `filiere.nom` et `niveau.nom`. Ouvert : la source KLASSCI
                 relaie la classe telle que KLASSCI la decrit. Dans une ecole creee
-                depuis le LMS, `filiere` et `niveau` valent `null`.
+                depuis le LMS, la fiche dit ce que dit la ligne de la liste
+                (`GET /proxy/classes`) pour la meme classe : `is_active`,
+                `filiere` et `niveau`, dans la meme forme (#1957).
+              properties:
+                is_active:
+                  type: boolean
+                  nullable: true
+                  description: |
+                    Ecole creee depuis le LMS : vrai tant que la classe n est pas
+                    archivee (`archivee_le` nul), avec ou sans Periode, comme la
+                    liste (#1911, #1957). Source KLASSCI : relaye tel quel.
+                filiere:
+                  description: |
+                    Ecole creee depuis le LMS, ou basculee : la filiere LOCALE de la
+                    classe (#1648 B), `{id, nom, code}`, ou `null` sans
+                    rattachement, comme la liste (#1957). Source KLASSCI : relayee
+                    telle quelle.
+                  nullable: true
+                  oneOf:
+                    - type: object
+                    - type: integer
+                    - type: string
+                niveau:
+                  description: |
+                    Ecole creee depuis le LMS, ou basculee : le niveau d etudes
+                    LOCAL de la classe (#1648 B), `{id, nom, code}`, ou `null` sans
+                    rattachement, comme la liste (#1957). Source KLASSCI : relaye
+                    tel quel.
+                  nullable: true
+                  oneOf:
+                    - type: object
+                    - type: integer
+                    - type: string
             etudiants:
               type: array
               description: |
@@ -1909,9 +1938,10 @@ components:
           nullable: true
         filiere:
           description: |
-            Ecole creee depuis KLASSCI : un objet ou un identifiant. Toujours
-            `null` dans une ecole creee depuis le LMS, ou basculee : aucune
-            filiere n'est lue en local.
+            Ecole creee depuis KLASSCI : un objet ou un identifiant. Ecole creee
+            depuis le LMS, ou basculee : la filiere LOCALE de la classe (#1648 B),
+            `{id, nom, code}`, ou `null` sans rattachement ; la fiche rend la
+            meme (#1957).
           nullable: true
           oneOf:
             - type: object
@@ -1919,9 +1949,10 @@ components:
             - type: string
         niveau:
           description: |
-            Ecole creee depuis KLASSCI : un objet ou un identifiant. Toujours
-            `null` dans une ecole creee depuis le LMS, ou basculee : aucun
-            niveau n'est lu en local.
+            Ecole creee depuis KLASSCI : un objet ou un identifiant. Ecole creee
+            depuis le LMS, ou basculee : le niveau d etudes LOCAL de la classe
+            (#1648 B), `{id, nom, code}`, ou `null` sans rattachement ; la fiche
+            rend le meme (#1957).
           nullable: true
           oneOf:
             - type: object
@@ -2876,6 +2907,9 @@ components:
           description: "Le titre de la seance, lu sur la ligne dans les deux types d'ecole. `null` sans titre (absent ou vide) : jamais remplace par le nom de la matiere."
         type_seance:
           $ref: '#/components/schemas/TypeDeSeance'
+        facultative:
+          type: boolean
+          description: "#913 : la seance est-elle facultative ? Toujours `false` dans une ecole creee depuis KLASSCI, qui ne connait pas ce drapeau."
         date_seance:
           type: string
           nullable: true
@@ -3116,7 +3150,7 @@ components:
             type: object
         classes:
           type: array
-          description: "Avec `with_details`. Ecole creee depuis le LMS : ses classes, aux ids de `/proxy/classes` ; filiere et niveau valent `null`."
+          description: "Avec `with_details`. Ecole creee depuis le LMS : ses classes, aux ids de `/proxy/classes`, `{id, nom, filiere, niveau}` ; filiere et niveau sont le rattachement LOCAL de la classe dans la forme de sa fiche (`StructureRattachee`), `null` sans rattachement (#1969)."
           items:
             type: object
         statistiques:
@@ -3611,6 +3645,9 @@ components:
             `matiere_nom`.
         type_seance:
           $ref: '#/components/schemas/TypeDeSeance'
+        facultative:
+          type: boolean
+          description: "#913 : la seance est facultative. Absent, elle reste obligatoire (`false`)."
         fin_seance:
           type: string
           format: date-time
@@ -3648,6 +3685,7 @@ components:
             - classe_nom
             - classe_id
             - type_seance
+            - facultative
             - fin_seance
             - created_by
             - responsable_id
@@ -3683,6 +3721,9 @@ components:
               nullable: true
             type_seance:
               $ref: '#/components/schemas/TypeDeSeance'
+            facultative:
+              type: boolean
+              description: "#913 : la seance est facultative ; `false` par defaut."
             fin_seance:
               type: string
               format: date-time
@@ -3812,6 +3853,9 @@ components:
           maxLength: 191
         type_seance:
           $ref: '#/components/schemas/TypeDeSeance'
+        facultative:
+          type: boolean
+          description: "#913 : rendre la seance facultative, ou obligatoire. Absent, le drapeau ne change pas."
         fin_seance:
           type: string
           nullable: true
@@ -3845,6 +3889,7 @@ components:
             - date_seance
             - classe_id
             - classe_nom
+            - facultative
           properties:
             id:
               type: integer
@@ -3855,6 +3900,9 @@ components:
               format: date-time
             type_seance:
               $ref: '#/components/schemas/TypeDeSeance'
+            facultative:
+              type: boolean
+              description: "#913 : la seance est facultative ; `false` par defaut."
             fin_seance:
               type: string
               format: date-time
@@ -5787,7 +5835,7 @@ components:
               description: "Decide par le serveur : vrai si ce compte peut lancer l'enregistrement (recording/start), c'est-a-dire l'enseignant proprietaire de la seance. La gestion de l'ecole modere la salle sans enregistrer (#1918)."
             is_moderator:
               type: boolean
-              description: "Decide par le serveur, meme source que le claim context.user.moderator du jeton : vrai pour l'enseignant proprietaire de la seance et pour la gestion de l'ecole. Rendu aussi sans jeton (Jitsi non configure). Distinct de can_manage_recording (front#903)."
+              description: "Decide par le serveur, meme source que le claim context.user.moderator du jeton (StatutDeModerateur) : vrai pour l'enseignant proprietaire de la seance, et pour la gestion de l'ecole qui a accorde sa Captation (#1926 ; sans elle, la gestion entre comme un apprenant). La Captation est lue a l'entree. Rendu aussi sans jeton (Jitsi non configure). Distinct de can_manage_recording (front#903)."
 
     ErrorWithDetail:
       type: object
@@ -6513,6 +6561,79 @@ components:
           type: string
         data:
           $ref: '#/components/schemas/ReglagesDeLaPresence'
+    ReglagesDesRappels:
+      type: object
+      additionalProperties: false
+      required:
+        - actifs
+        - premier_rappel_minutes
+        - second_rappel_minutes
+        - apprenants
+        - enseignant
+        - facultatives
+      properties:
+        actifs:
+          type: boolean
+          description: "Rappels actifs : envoyer des rappels de seance par courriel. Defaut : oui."
+        premier_rappel_minutes:
+          type: integer
+          enum: [2880, 1440, 720, 0]
+          description: "Minutes avant le debut : 48 h, la veille (24 h, defaut), 12 h, ou 0 (aucun)."
+        second_rappel_minutes:
+          type: integer
+          enum: [60, 30, 15, 0]
+          description: "Minutes avant le debut : 1 h, 30 min, 15 min (defaut, ouverture de la salle), ou 0 (aucun)."
+        apprenants:
+          type: boolean
+          description: "Aux apprenants de la classe. Defaut : oui."
+        enseignant:
+          type: boolean
+          description: "A l enseignant de la seance. Defaut : oui."
+        facultatives:
+          type: boolean
+          description: "Aussi pour les seances facultatives. Defaut : oui."
+    ReglagesDesRappelsReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ReglagesDesRappels'
+    FuseauDeLEcole:
+      type: object
+      additionalProperties: false
+      required:
+        - zone
+      properties:
+        zone:
+          type: string
+          enum:
+            - Africa/Abidjan
+            - Africa/Lagos
+          description: "Zone IANA : Africa/Abidjan (GMT, defaut) ou Africa/Lagos (GMT+1)."
+    FuseauDeLEcoleReponse:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - data
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FuseauDeLEcole'
     PreferencesDeNotification:
       type: object
       additionalProperties: false
@@ -12075,6 +12196,9 @@ paths:
           description: |
             Etablissement desactive, role non admis (`seances.gerer`), ou, avec
             `reason: actor_not_authorized`, compte qui ne gere pas la seance.
+            Avec `reason: moderateur_sans_captation` (#1926) : la gestion qui n'a
+            pas accorde sa Captation ne modere pas la salle, donc ne donne pas la
+            parole (meme statut que le claim `moderator` du jeton).
           content:
             application/json:
               schema:
@@ -16576,6 +16700,179 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: "Seuil absent, non entier ou hors bornes (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/rappels/reglages:
+    get:
+      tags:
+        - Rappels
+      operationId: getReglagesDesRappels
+      summary: "Les reglages des rappels de seance de l ecole (lms#1936)"
+      description: |
+        Les rappels de seance par courriel de l ecole de l appelant : actifs ou non, le premier et le
+        second delai (en minutes avant le debut ; 0 = aucun), et les destinataires. Rendus avec leur
+        defaut quand l ecole ne les a pas regles (la veille et 15 min avant, apprenants et enseignant,
+        seances facultatives comprises), ou qu une valeur stockee est hors liste. Lecture de la gestion
+        (`permission:pilotage.consulter`) : le coordinateur consulte. Les deux volets.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Les reglages en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDesRappelsReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Rappels
+      operationId: putReglagesDesRappels
+      summary: "Regler les rappels de seance de l ecole (lms#1936)"
+      description: |
+        Remplace les reglages sous `settings.rappels`, sans toucher aux autres reglages de l ecole.
+        Delais dans une liste fermee. Reserve a l administration (`permission:rappels.reglages`).
+        Journalise (`rappels_settings_updated`, avant et apres).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReglagesDesRappels'
+      responses:
+        '200':
+          description: "Les reglages enregistres."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReglagesDesRappelsReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Reglage absent, oui/non qui n est pas un booleen, ou delai hors liste (detail dans `errors`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /lms/ecole/fuseau:
+    get:
+      tags:
+        - Rappels
+      operationId: getFuseauDeLEcole
+      summary: "Le fuseau horaire de l ecole (lms#1936)"
+      description: |
+        La zone IANA de l ecole de l appelant, dans une liste fermee : `Africa/Abidjan` (GMT, le defaut)
+        ou `Africa/Lagos` (GMT+1). Les heures des rappels et de la fiche de classe s y affichent. Une zone
+        stockee hors liste rend le defaut. Lecture de la gestion (`permission:pilotage.consulter`).
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Le fuseau en vigueur."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuseauDeLEcoleReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+        - Rappels
+      operationId: putFuseauDeLEcole
+      summary: "Regler le fuseau horaire de l ecole (lms#1936)"
+      description: |
+        Remplace la zone sous `settings.fuseau`, sans toucher aux autres reglages de l ecole. Reserve a
+        l administration (`permission:ecole.fuseau`). Journalise (`fuseau_settings_updated`, avant et apres).
+      security:
+        - sanctum: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FuseauDeLEcole'
+      responses:
+        '200':
+          description: "Le fuseau enregistre."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FuseauDeLEcoleReponse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Role sans acces. Aussi, sans `reason` : etablissement desactive ou supprime (ResolveInstitution, #961)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Le compte n a pas d etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Zone absente ou hors liste (detail dans `errors`)."
           content:
             application/json:
               schema:
@@ -22301,9 +22598,10 @@ paths:
         l'ecole, avec les ids LOCAUX, sans aucun appel a KLASSCI ni ecriture de
         cache (`meta.source` `lms_local`). Avec `with_details` : les matieres ou
         l'enseignant est designe, avec leurs classes, et ses classes, aux ids de
-        `/proxy/classes`. Les heures, le taux, les seances, la filiere et le
-        niveau valent `null`, et aucun bloc `statistiques` n'est rendu : le LMS
-        ne les tient pas.
+        `/proxy/classes`. Les heures, le taux et les seances valent `null`, et
+        aucun bloc `statistiques` n'est rendu : le LMS ne les tient pas. La
+        filiere et le niveau d'une classe sont son rattachement LOCAL, dans la
+        forme de sa fiche, `null` sans rattachement (#1969).
       security:
         - sanctum: []
       parameters:
@@ -25608,6 +25906,8 @@ tags:
     description: "Course chapters and content"
   - name: "Notifications"
     description: "User notifications"
+  - name: "Rappels"
+    description: "Les rappels de seance par courriel et le fuseau horaire de l ecole (lms#1936)"
   - name: "Files"
     description: "File upload and download"
   - name: "Emplois du temps"

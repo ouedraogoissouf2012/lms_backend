@@ -33,6 +33,8 @@ final readonly class SeanceIdentite
         public ?bool $enseignantActivationEnAttente,
         public string $classeNom,
         public int $classeEffectif,
+        // #913 : la séance est-elle facultative ? Jamais dans une école KLASSCI (voir klassci()).
+        public bool $facultative,
     ) {}
 
     public static function klassci(Seance $seance): self
@@ -48,6 +50,9 @@ final readonly class SeanceIdentite
             null,
             $seance->classe_nom ?? self::SANS_VALEUR,
             $seance->classe_effectif ?? 0,
+            // KLASSCI ne connaît pas la séance facultative, et le LMS n'y écrit aucune séance :
+            // jamais vraie, même sur la ligne d'une école basculée de l'autonomie vers KLASSCI.
+            false,
         );
     }
 
@@ -78,6 +83,7 @@ final readonly class SeanceIdentite
             $invitation,
             $classe['nom'] ?? $seance->classe_nom ?? self::SANS_VALEUR,
             $classe['effectif'] ?? 0,
+            (bool) $seance->facultative,
         );
     }
 }

@@ -6,22 +6,31 @@
 
 ## Ce qui doit tenir
 
-Seuls l'enseignant propriétaire de la séance et la gestion de l'école (coordinateur, admin)
-sont modérateurs. Un élève est simple participant : il ne peut ni expulser, ni couper un micro,
-ni lancer ou arrêter un enregistrement.
+Seuls l'enseignant propriétaire de la séance et la gestion de l'école (coordinateur, admin) **qui a
+accordé sa Captation** sont modérateurs (#1926). Un élève est simple participant : il ne peut ni
+expulser, ni couper un micro, ni lancer ou arrêter un enregistrement. La gestion sans Captation est
+traitée comme un apprenant : simple participant, coupée par la modération des micros pendant
+l'enregistrement.
 
 ## Qui décide, et dans quel ordre
 
 1. **Le LMS** signe le jeton d'entrée (`VisioAccessTokenIssuer`). Le claim
-   `context.user.moderator` vaut `"true"` seulement si `VisioActorAuthorization::canManage` le
-   dit, c'est-à-dire pour l'enseignant propriétaire ou la gestion de l'école. Sinon il vaut
-   `"false"`. Le droit d'enregistrer rendu à l'interface (`can_manage_recording`) est une autre question
+   `context.user.moderator` vaut `"true"` seulement si `StatutDeModerateur::modere` le dit,
+   c'est-à-dire pour l'enseignant propriétaire, ou pour la gestion de l'école qui a accordé sa
+   Captation (#1926). Sinon il vaut `"false"`. Pourquoi par le jeton : un modérateur se rallume
+   toujours (jicofo `stable/jitsi-meet_11146`, `JitsiMeetConferenceImpl.java:1647-1652`), et l'API
+   IFrame ne retire jamais le rôle. La Captation est lue à l'entrée : un changement en cours de
+   séance prend effet à l'entrée suivante (limite déclarée). La gestion avec Captation présente
+   pendant un enregistrement en est consignée intervenante (`GestionIntervenante`, règles de #1922).
+   Donner la parole (`POST …/recording/intervenants`) suit le même statut : la gestion sans Captation
+   est refusée (403, `moderateur_sans_captation`). Le droit d'enregistrer rendu à l'interface (`can_manage_recording`) est une autre question
    (#1918) : il suit `recording/start` (`SeanceRecordingAccessService::canControl`), donc l'enseignant
    propriétaire seul. La gestion de l'école modère la salle sans lancer l'enregistrement.
    La réponse de `/join` rend aussi le statut de modérateur à part, `is_moderator` (front#903) : même
    source que le claim, rendu même sans jeton. Le front le lit pour la modération en salle.
    Garde : `tests/Feature/LMS/Visio/RoleDansLaSalleEcoleAutonomeTest.php`,
-   `JoinVisioAccessTokenTest.php` et `LeStatutDeModerateurEstExpliciteTest.php`.
+   `JoinVisioAccessTokenTest.php`, `LeStatutDeModerateurEstExpliciteTest.php` et
+   `LaGestionAvecCaptationEstIntervenanteTest.php`.
 2. **Prosody** vérifie le jeton (`token_verification`). Le module `token_affiliation` pose
    l'affiliation avant l'entrée (`muc-occupant-pre-join`) : `owner` si `moderator` vaut
    `"true"`, sinon `member`.

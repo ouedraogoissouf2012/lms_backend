@@ -43,6 +43,7 @@ class Seance extends Model implements MirroredFromKlassci
         'classe_nom',
         'titre',
         'type_seance',
+        'facultative', // #913 : faux par défaut ; jamais vrai pour KLASSCI (SeanceIdentite)
         'date_seance',
         'fin_seance',
         'synced_at',
@@ -77,14 +78,13 @@ class Seance extends Model implements MirroredFromKlassci
         'date_seance' => 'datetime',
         'fin_seance' => 'datetime',
         'type_seance' => TypeDeSeance::class,
+        'facultative' => 'boolean',
         // #582 — dernière confirmation de la séance par KLASSCI. Sert de critère
         // d'archivage : non confirmée depuis le début du cycle courant = disparue.
         'synced_at' => 'datetime',
     ];
 
-    protected $attributes = [
-        'is_active' => true,
-    ];
+    protected $attributes = ['is_active' => true, 'facultative' => false];
 
     protected $appends = ['current_participants_count'];
 

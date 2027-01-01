@@ -9,6 +9,9 @@ use App\Models\Traits\BelongsToInstitution;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
+/**
+ * @property ConsentPurpose $purpose Cast d'enum : jamais une chaîne nue côté PHP.
+ */
 final class Consent extends Model
 {
     use BelongsToInstitution;

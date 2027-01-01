@@ -65,6 +65,7 @@ final class LeProgrammeDUneClasseKlassciTest extends TestCase
                 'debut' => '2027-01-12T09:00:00+00:00', 'fin' => '2027-01-12T11:00:00+00:00', 'fin_estimee' => false, 'facultative' => false,
                 'visio' => false, 'statut' => 'terminee', 'assiduite' => null,
                 'enregistrement' => ['etat' => 'disponible', 'lecon_id' => $chapitre->lesson_id, 'chapitre_id' => $chapitre->id, 'ouvert' => false],
+                'chiffres' => null,
             ]]);
         $this->assertSame(['Rendue' => 'soumis', 'Oubliée' => 'manquee'], array_map(static fn (array $e): string => $e['statut'], $this->parTitre($reponse, 'evaluations')));
     }

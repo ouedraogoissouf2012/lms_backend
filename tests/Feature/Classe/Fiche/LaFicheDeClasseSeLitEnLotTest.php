@@ -15,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ActsAsTenantUser;
 use Tests\Concerns\BuildsEcoleIndependante;
 use Tests\Concerns\ConstruitUneFicheDeClasse;
+use Tests\Concerns\PoseDesChiffresDeFiche;
 use Tests\Concerns\ValidatesAgainstOpenApi;
 use Tests\TestCase;
 
@@ -23,12 +24,16 @@ use Tests\TestCase;
  * des `select` de la seconde lecture (la première chauffe les caches), listes `in (…)` normalisées et triées, est la
  * même avec UNE séance enregistrée (présence, enregistrement disponible), UNE évaluation et sa copie, UN élève, et
  * avec SIX de chacun, dans les deux volets, pour l'apprenant comme pour la gestion.
+ *
+ * F4a : l'enseignant de la classe aussi, et, pour le personnel, les chiffres (présences de la classe, ouvertures,
+ * rappels, copies de tous les élèves) se lisent eux aussi en lot : la mesure doit lire `envois_de_rappel`.
  */
 final class LaFicheDeClasseSeLitEnLotTest extends TestCase
 {
     use ActsAsTenantUser;
     use BuildsEcoleIndependante;
     use ConstruitUneFicheDeClasse;
+    use PoseDesChiffresDeFiche;
     use RefreshDatabase;
     use ValidatesAgainstOpenApi;
 
@@ -54,6 +59,7 @@ final class LaFicheDeClasseSeLitEnLotTest extends TestCase
         foreach (['école du LMS' => InstitutionMode::Standalone, 'école KLASSCI' => InstitutionMode::Klassci] as $nom => $volet) {
             yield "$nom, l'apprenant" => [$volet, 'apprenant'];
             yield "$nom, la gestion" => [$volet, 'coordinateur'];
+            yield "$nom, l'enseignant" => [$volet, 'formateur'];
         }
     }
 
@@ -64,6 +70,9 @@ final class LaFicheDeClasseSeLitEnLotTest extends TestCase
         $grand = $this->selectsDe($this->programmeDe($volet, self::GRAND), $lecteur);
 
         self::assertNotEmpty(preg_grep('/from [`"]?seance_recordings[`"]?/i', $grand), 'la mesure ne lit pas les enregistrements');
+        if ($lecteur !== 'apprenant') {
+            self::assertNotEmpty(preg_grep('/from [`"]?envois_de_rappel[`"]?/i', $grand), 'la mesure ne lit pas les chiffres');
+        }
         self::assertSame($petit, $grand, sprintf("1 élément : %d lectures ; %d : %d.\nEn plus : %s", count($petit), self::GRAND, count($grand), implode(' | ', array_diff($grand, $petit))));
     }
 
@@ -79,7 +88,7 @@ final class LaFicheDeClasseSeLitEnLotTest extends TestCase
         $scene = $this->classeAuProgramme($volet);
         $this->remplir($scene, $n);
 
-        return ['route' => $scene['route'], 'lecteurs' => ['apprenant' => $scene['apprenant'], 'coordinateur' => $scene['coordinateur']], 'taille' => $n];
+        return ['route' => $scene['route'], 'lecteurs' => ['apprenant' => $scene['apprenant'], 'coordinateur' => $scene['coordinateur'], 'formateur' => $scene['formateur']], 'taille' => $n];
     }
 
     /** @param  array<string, mixed>  $scene */
@@ -91,12 +100,13 @@ final class LaFicheDeClasseSeLitEnLotTest extends TestCase
         for ($i = 0; $i < $n; $i++) {
             $jour = Carbon::parse('2027-01-11 08:00', 'UTC')->addDays($i);
             $seance = $this->seanceAuProgramme($scene, "Séance $i", $jour->toDateTimeString(), $jour->copy()->addHours(2)->toDateTimeString());
-            $this->enregistrementDe($scene, $seance, 'disponible');
-            DB::table('esbtp_attendance')->insert([
-                'seance_id' => $seance->id, 'user_id' => $scene['apprenant']->id, 'institution_id' => $scene['ecole']->id,
-                'mark' => null, 'status' => 'connected', 'created_at' => now(), 'updated_at' => now(),
+            $chapitre = $this->enregistrementDe($scene, $seance, 'disponible');
+            $this->presence($seance, $scene['apprenant'], null, 'connected');
+            $this->ouverture($chapitre, $scene['apprenant'], $jour->copy()->addHours(3)->toDateTimeString());
+            $this->rappel($seance, $scene['apprenant'], 1440, 'envoye', $jour->copy()->subDay()->toDateTimeString());
+            $evaluation = $this->evaluationAuProgramme($scene, "Évaluation $i", $jour->toDateTimeString(), [
+                'enseignant_id' => $scene['formateur']->id, 'klassci_enseignant_id' => $scene['formateur']->klassci_enseignant_id,
             ]);
-            $evaluation = $this->evaluationAuProgramme($scene, "Évaluation $i", $jour->toDateTimeString());
             $this->copieDe($evaluation, $scene['apprenant'], 'corrige', ['note_sur_20' => 14]);
         }
     }

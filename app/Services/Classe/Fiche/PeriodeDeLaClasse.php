@@ -20,4 +20,14 @@ interface PeriodeDeLaClasse
      * @return array{libelle: string, debut: string|null, fin: string|null, sous_periode: array{libelle: string, debut: string, fin: string}|null}|null
      */
     public function de(Classe $classe, CarbonInterface $aujourdhui): ?array;
+
+    /**
+     * frontend_lms#913 (F4b) : la même règle pour plusieurs classes, en un nombre de requêtes qui ne dépend pas du
+     * nombre de classes. {@see de()} en est le cas d'une seule classe. Le résultat est indexé par id de classe, dans
+     * l'ordre reçu.
+     *
+     * @param  list<Classe>  $classes
+     * @return array<int, array{libelle: string, debut: string|null, fin: string|null, sous_periode: array{libelle: string, debut: string, fin: string}|null}|null>
+     */
+    public function desClasses(array $classes, CarbonInterface $aujourdhui): array;
 }

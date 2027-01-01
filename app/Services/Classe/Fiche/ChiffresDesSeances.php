@@ -130,8 +130,12 @@ final class ChiffresDesSeances
         return ['destinataires' => count(array_unique(array_column($envois, 'eleve'))), 'coupes' => $coupes, 'envois' => $lignes];
     }
 
-    /** @param  array{quand: CarbonImmutable, seance: SeanceDuProgramme, ligne: array<string, mixed>}  $l */
-    private static function chapitreDisponible(array $l): ?int
+    /**
+     * Le chapitre de l'enregistrement `disponible` pour le lecteur de la ligne ; `null` sinon.
+     *
+     * @param  array{quand: CarbonImmutable, seance: SeanceDuProgramme, ligne: array<string, mixed>}  $l
+     */
+    public static function chapitreDisponible(array $l): ?int
     {
         $enregistrement = $l['ligne']['enregistrement'] ?? null;
 

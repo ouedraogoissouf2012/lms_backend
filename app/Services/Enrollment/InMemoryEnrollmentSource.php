@@ -27,16 +27,18 @@ final class InMemoryEnrollmentSource implements EnrollmentSource
 
     public function localStudentIdsOf(Classe $classe): array
     {
-        $cle = $classe->getKey();
-        if (! is_numeric($cle)) {
-            return [];
-        }
+        return $this->localStudentIdsOfClasses([$classe])[$classe->id] ?? [];
+    }
 
-        $cle = (int) $cle;
+    public function localStudentIdsOfClasses(array $classes): array
+    {
         $ids = [];
-        foreach ($this->classeIdsByUserId as $userId => $classeIds) {
-            if (in_array($cle, $classeIds, true)) {
-                $ids[] = $userId;
+        foreach ($classes as $classe) {
+            $ids[$classe->id] = [];
+            foreach ($this->classeIdsByUserId as $userId => $classeIds) {
+                if (in_array($classe->id, $classeIds, true)) {
+                    $ids[$classe->id][] = $userId;
+                }
             }
         }
 

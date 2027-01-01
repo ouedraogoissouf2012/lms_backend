@@ -32,4 +32,14 @@ interface EnrollmentSource
      * @return list<int>
      */
     public function localStudentIdsOf(Classe $classe): array;
+
+    /**
+     * frontend_lms#913 (F4b) : la même règle pour plusieurs classes, en un nombre de requêtes qui ne dépend pas du
+     * nombre de classes. {@see localStudentIdsOf()} en est le cas d'une seule classe. Le résultat est indexé par id
+     * de classe, dans l'ordre reçu ; une classe sans élève a sa clé, vide.
+     *
+     * @param  list<Classe>  $classes
+     * @return array<int, list<int>>
+     */
+    public function localStudentIdsOfClasses(array $classes): array;
 }

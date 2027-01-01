@@ -29,10 +29,14 @@ use App\Models\Matiere;
  *
  * ## Le code (#1653)
  *
- * Unique dans l'établissement pour une matière LOCALE, et un code vide devient
- * NULL : `CodeDeMatiere` les tient, commun à la création et à la modification.
- * (Jusqu'à #1653 ce service n'en posait aucun : aucun accès par code n'existait ;
- * l'écran de #654 a montré qu'un admin distingue ses matières par leur code.)
+ * Unique dans l'établissement pour une matière LOCALE : `CodeDeMatiere` le tient,
+ * commun à la création et à la modification. (Jusqu'à #1653 ce service n'en posait
+ * aucun : aucun accès par code n'existait ; l'écran de #654 a montré qu'un admin
+ * distingue ses matières par leur code.)
+ *
+ * Laissé vide à la création, il est GÉNÉRÉ (#1909, M02) : le premier code libre de
+ * l'école, au format de `CodeDeMatiereGenere`, qui le tient seul. Un code donné est
+ * gardé tel quel.
  *
  * ## Le coefficient et le crédit (#1909)
  *
@@ -47,6 +51,7 @@ final class LocalMatiereCreator
     public function __construct(
         private readonly PorteDuCatalogueLocal $porte,
         private readonly RattachementALaStructure $structure,
+        private readonly CodeDeMatiereGenere $codes,
     ) {}
 
     /**
@@ -59,11 +64,24 @@ final class LocalMatiereCreator
     public function creer(array $donnees): Matiere
     {
         $institution = $this->porte->etablissement();
-        $structure = $this->structure->colonnes($institution, $donnees);
+        $ligne = $this->structure->colonnes($institution, $donnees) + $this->colonnes($institution, $donnees);
+        $code = CodeDeMatiere::normalise($donnees['code'] ?? null);
 
-        return CodeDeMatiere::ecrire(fn (): Matiere => Matiere::create($structure + [
+        if ($code !== null) {
+            return CodeDeMatiere::ecrire(static fn (): Matiere => Matiere::create(['code' => $code] + $ligne));
+        }
+
+        return $this->codes->attribuer($institution, $donnees['libelle'], static fn (string $genere): Matiere => Matiere::create(['code' => $genere] + $ligne));
+    }
+
+    /**
+     * @param  array{libelle: string, description?: string|null, coefficient?: int|null, credit?: int|null}  $donnees
+     * @return array<string, mixed>
+     */
+    private function colonnes(int $institution, array $donnees): array
+    {
+        return [
             'libelle' => $donnees['libelle'],
-            'code' => CodeDeMatiere::normalise($donnees['code'] ?? null),
             'description' => $donnees['description'] ?? null,
             'coefficient' => $donnees['coefficient'] ?? null,
             'credit' => $donnees['credit'] ?? null,
@@ -73,6 +91,6 @@ final class LocalMatiereCreator
             // correspondances par `whereIn('klassci_id', …)` où elle n'a rien à
             // faire.
             'klassci_id' => null,
-        ]));
+        ];
     }
 }

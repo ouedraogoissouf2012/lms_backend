@@ -38,6 +38,12 @@ final class SchoolRegistrationRequestService
     /** SQLSTATE de violation de contrainte d'intégrité — commun à MySQL et SQLite. */
     private const VIOLATION_INTEGRITE = '23000';
 
+    /** Les champs dont un second dépôt divergent est signalé au journal (le type depuis #1976). */
+    private const CHAMPS_COMPARES = [
+        'nom_demandeur', 'telephone_demandeur', 'nom_ecole', 'type_etablissement', 'type_etablissement_precision',
+        'slug_souhaite',
+    ];
+
     public function __construct(
         private readonly LoggerInterface $logger,
     ) {}
@@ -90,10 +96,12 @@ final class SchoolRegistrationRequestService
     {
         $diverge = [];
 
-        foreach (['nom_demandeur', 'telephone_demandeur', 'nom_ecole', 'slug_souhaite'] as $champ) {
+        foreach (self::CHAMPS_COMPARES as $champ) {
             $propose = $valide[$champ] ?? null;
+            // La valeur BRUTE : `type_etablissement` est une énumération côté modèle (#1976).
+            $actuel = $demande->getRawOriginal($champ);
 
-            if (is_string($propose) && $propose !== (string) $demande->{$champ}) {
+            if (is_string($propose) && $propose !== (is_scalar($actuel) ? (string) $actuel : '')) {
                 $diverge[] = $champ;
             }
         }

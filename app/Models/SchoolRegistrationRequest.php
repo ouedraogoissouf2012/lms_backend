@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\SchoolRequestStatus;
+use App\Enums\TypeEtablissement;
 use Database\Factories\SchoolRegistrationRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -24,6 +25,8 @@ use Illuminate\Support\Carbon;
  * @property string $email_demandeur
  * @property string|null $telephone_demandeur
  * @property string $nom_ecole
+ * @property TypeEtablissement|null $type_etablissement #1976 : nul pour une demande antérieure, « non renseigné ».
+ * @property string|null $type_etablissement_precision #1976 : le texte d'« Autre », nul pour les autres types.
  * @property string|null $slug_souhaite
  * @property string $usage_prevu
  * @property SchoolRequestStatus $statut Cast d'enum : jamais une chaîne nue côté PHP.
@@ -57,6 +60,8 @@ class SchoolRegistrationRequest extends Model
         'email_demandeur',
         'telephone_demandeur',
         'nom_ecole',
+        'type_etablissement',
+        'type_etablissement_precision',
         'slug_souhaite',
         'usage_prevu',
     ];
@@ -68,6 +73,7 @@ class SchoolRegistrationRequest extends Model
     {
         return [
             'statut' => SchoolRequestStatus::class,
+            'type_etablissement' => TypeEtablissement::class,
             'decide_le' => 'datetime',
         ];
     }

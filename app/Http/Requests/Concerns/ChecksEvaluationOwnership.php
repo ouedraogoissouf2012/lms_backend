@@ -10,6 +10,7 @@ use App\Http\Requests\StoreEvaluationRequest;
 use App\Http\Requests\UpdateEvaluationRequest;
 use App\Models\Evaluation;
 use App\Models\User;
+use App\Services\Evaluation\AuteurDeLEvaluation;
 use App\Services\Evaluation\Teacher\TeacherEvaluationViewService;
 use App\Services\Search\TeacherOwnershipScope;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -167,17 +168,7 @@ trait ChecksEvaluationOwnership
             return true;
         }
 
-        // L'auteur local (`enseignant_id`, écrit à chaque création depuis D72),
-        // ou, pour une ligne d'avant D72, l'identité KLASSCI. Une identité
-        // NULL ne vaut jamais propriété, d'un côté comme de l'autre.
-        if (is_int($user->getKey()) && $evaluation->enseignant_id === $user->getKey()) {
-            return true;
-        }
-
-        $userKlassciEnseignantId = $user->klassci_enseignant_id;
-
-        return $userKlassciEnseignantId !== null
-            && $evaluation->klassci_enseignant_id === $userKlassciEnseignantId;
+        return AuteurDeLEvaluation::est($evaluation, $user);
     }
 
     /**

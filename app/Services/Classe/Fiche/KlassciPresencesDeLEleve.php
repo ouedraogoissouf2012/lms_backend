@@ -13,4 +13,9 @@ final class KlassciPresencesDeLEleve implements PresencesDeLEleve
     {
         return null;
     }
+
+    public function marquesDesEleves(int $ecole, array $eleveIds, array $seanceIds): ?array
+    {
+        return null;
+    }
 }

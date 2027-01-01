@@ -55,6 +55,16 @@ Schedule::command('evaluations:notify-upcoming --hours=24')
     ->withoutOverlapping()
     ->onOneServer();
 
+// lms#1936 (R6) — Rappels de séance par courriel. Chaque minute : un rappel est dû de
+// son échéance à 10 min après, jamais à partir du début de la séance. La prise par la
+// clé unique d'`envois_de_rappel` garantit un seul envoi ; le verrou n'en est que la
+// première ligne. Sans canal de courriel, rien n'est pris.
+Schedule::command('seances:rappeler')
+    ->everyMinute()
+    ->name('rappeler-les-seances')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 // Planifier le nettoyage des anciennes notifications lues
 // Supprime les notifications lues de plus de 30 jours pour alléger la base
 Schedule::call(function () {

@@ -7,6 +7,7 @@ namespace Tests\Feature\Classe\Synthese;
 use App\Enums\InstitutionMode;
 use App\Models\Seance;
 use App\Models\User;
+use App\Services\Attendances\Suivi\TauxDePresence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -21,7 +22,7 @@ use Tests\TestCase;
 /**
  * frontend_lms#913 (F4b) : `GET /lms/enseignant/classes/synthese`, dans une école du LMS. Une ligne par classe de
  * l'enseignant (`classeIdsForTeacher`), sur SES séances terminées, non facultatives, de la fenêtre de chaque classe.
- * La présence moyenne est LA règle du taux ({@see \App\Services\Attendances\Suivi\TauxDePresence}) : une absence
+ * La présence moyenne est LA règle du taux ({@see TauxDePresence}) : une absence
  * justifiée n'entre pas au dénominateur. Un jeu à résultat connu, sous un vrai jeton Bearer, validé contre OpenAPI.
  *
  * Le bruit n'est jamais compté : un élève de l'école hors de ses classes, un élève d'une AUTRE de ses classes marqué

@@ -61,7 +61,7 @@ final class LigneDeLaSynthese
             'libelle' => (string) $classe->libelle,
             'effectif' => count($eleves),
             'seances' => count($seances),
-            'presence_moyenne' => $lues ? TauxDePresence::de($presents, $absents) : null,
+            'presence_moyenne' => $lues ? TauxDePresence::de($presents, $absents - $justifiees) : null,
             'absents' => $lues ? $absents : null,
             'absents_ayant_ouvert' => $lues ? $ayantOuvert : null,
             'ouvertures' => $ouvertes,

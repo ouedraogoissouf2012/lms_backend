@@ -117,7 +117,7 @@ final class KlassciEnrollmentSource implements EnrollmentSource
                 continue;
             }
             foreach ($parIdentite[$identite] ?? [] as $classe) {
-                if ($ecole === null || $ecole !== -1) {
+                if ($ecole === null || $ecole === $classe->institution_id) {
                     $ids[$classe->id][] = $compte;
                 }
             }

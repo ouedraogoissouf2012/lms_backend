@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Enrollment;
 
-use App\Enums\TrainingSessionStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Classe;
 use App\Models\Institution;
-use App\Models\TrainingSession;
 use App\Services\Roster\RosterAuthorityFactory;
-use App\Support\Periode\FenetreDInscription;
 
 /**
  * La classe qu'un code d'inscription ouvre, dans UN établissement (#846, #885).
@@ -39,11 +36,19 @@ use App\Support\Periode\FenetreDInscription;
  * déjà l'import (`ImportConfirmController`) — écrire la liste des apprenants —
  * et il est demandé POUR CET établissement, jamais au tenant ambiant.
  *
- * ## Inconnu, retiré, sans droit, Période close, en brouillon ou hors fenêtre : le MÊME refus
+ * ## Inconnu, retiré, sans droit ou classe archivée : le MÊME refus
  *
  * Les distinguer dirait qu'un code a existé pour cette valeur — donc qu'une
  * classe l'attend. Même raisonnement qu'ADR-803-02 pour les trois états du
- * jeton d'activation.
+ * jeton d'activation. La classe pleine est refusée plus loin, par un 409
+ * `class_full` : le code est valide (`StudentEnrolmentService::exigerUnePlace`).
+ *
+ * ## La Période de la classe ne décide rien
+ *
+ * Décision du user du 01/01/2027 (#1977, frontend_lms#921) : un code n'est refusé
+ * que si la classe est archivée ou pleine, comme son statut (#1911). Une Période
+ * close, en brouillon, supprimée ou hors de sa fenêtre d'inscription laisse le
+ * code ouvert ; elle ne le fermait plus qu'ici (#897, #1208).
  *
  * @see docs/adr/2026-09-15-803-03-trois-portes-un-service.md
  */
@@ -71,44 +76,10 @@ final class ClasseOuverteParCode
             ->whereNull('archivee_le')
             ->first();
 
-        // La Période de la classe décide (#897, #1208) : la règle est LUE ici, au
-        // résolveur des deux portes, et couvre ainsi les Périodes déjà closes dont
-        // le code est resté posé. Même refus qu'un code inconnu.
-        if (! $classe instanceof Classe || $this->laPeriodeRefuse($classe)) {
+        if (! $classe instanceof Classe) {
             throw new BusinessException(self::REFUS, 404);
         }
 
         return $classe;
-    }
-
-    /**
-     * La Période de la classe, lue explicitement dans SON établissement (le scope
-     * global est fail-open sans tenant). Elle refuse si elle est supprimée, si elle
-     * n'est pas publiée ({@see TrainingSessionStatus::ouvreLesCodes()} : ni
-     * brouillon, ni close), ou si aujourd'hui est hors de sa fenêtre d'inscription.
-     *
-     * Pour la porte, une borne absente ne ferme rien : les dates sont facultatives,
-     * et une Période publiée sans dates reçoit ({@see FenetreDInscription}). Une
-     * classe sans Période n'est pas concernée.
-     */
-    private function laPeriodeRefuse(Classe $classe): bool
-    {
-        if ($classe->training_session_id === null) {
-            return false;
-        }
-
-        $periode = TrainingSession::query()->withoutGlobalScope('institution')->withTrashed()
-            ->where('institution_id', $classe->institution_id)
-            ->whereKey($classe->training_session_id)
-            ->first();
-
-        if (! $periode instanceof TrainingSession) {
-            return false;
-        }
-
-        $fenetre = new FenetreDInscription($periode->enrollment_opens_at, $periode->enrollment_closes_at);
-
-        return $periode->trashed() || ! $periode->status->ouvreLesCodes()
-            || $fenetre->pasEncoreOuverte() || $fenetre->dejaFermee();
     }
 }

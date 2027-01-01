@@ -12,9 +12,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Rattacher une classe à une Période de formation (#1208, point 1).
  *
- * `classes.training_session_id` existait sans écrivain : les règles qui le lisent (une
- * Période close ferme les codes de ses classes, #897 ; `is_active` d'une classe) ne
- * s'appliquaient donc jamais. Ce service est leur écrivain, à la création d'une classe
+ * `classes.training_session_id` existait sans écrivain : les règles qui le lisaient (une
+ * Période close fermait les codes de ses classes, #897, règle retirée par #1977 ;
+ * `is_active` d'une classe) ne s'appliquaient donc jamais. Ce service est leur écrivain, à la création d'une classe
  * et par un geste NOMMÉ pour les classes déjà créées.
  *
  * Il passe par la porte du catalogue au point d'écriture : une école KLASSCI est

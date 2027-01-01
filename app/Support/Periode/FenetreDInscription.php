@@ -11,18 +11,15 @@ use Illuminate\Support\Carbon;
  * `enrollment_closes_at`, lues au JOUR, bornes INCLUSIVES, dans le fuseau de
  * l'application (UTC, l'heure légale de la Côte d'Ivoire).
  *
- * Une seule comparaison, lue par deux lecteurs qui ne peuvent donc plus diverger :
- * - la porte des codes (`ClasseOuverteParCode`) ;
- * - la phase (`TrainingSessionPhase`).
+ * Lue par la phase (`TrainingSessionPhase`). La porte des codes ne la lit plus
+ * (#1977, décision du user du 01/01/2027) : seules une classe archivée ou pleine
+ * refusent un code.
  *
  * ## Une borne nulle ne tranche rien
  *
- * Elle n'est ni « pas encore ouverte » ni « déjà fermée ». Chaque lecteur dit ce
- * que le nul vaut pour lui, et ils diffèrent volontairement :
- * - la PORTE : nul = pas de borne. Les cinq dates sont facultatives ; une école
- *   qui n'en saisit aucune doit pouvoir inscrire dès la publication ;
- * - la PHASE : sans ouverture, pas d'« inscriptions ouvertes ». Son principe est
- *   que les dates absentes ne font pas basculer de phase (ADR-711-04).
+ * Elle n'est ni « pas encore ouverte » ni « déjà fermée ». Pour la phase, sans
+ * ouverture, pas d'« inscriptions ouvertes » : les dates absentes ne font pas
+ * basculer de phase (ADR-711-04).
  */
 final class FenetreDInscription
 {

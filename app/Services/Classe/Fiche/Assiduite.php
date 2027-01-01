@@ -24,7 +24,7 @@ enum Assiduite: string
         return match ($marque) {
             AttendanceMark::Present, AttendanceMark::Late => self::Suivie,
             AttendanceMark::Excused => self::Justifiee,
-            AttendanceMark::Absent => $facultative ? self::NonSuivie : self::Manquee,
+            AttendanceMark::Absent => self::Manquee,
         };
     }
 }

@@ -42,7 +42,7 @@ final class AccesALaFicheDeClasse
             throw new BusinessException('Vous n\'enseignez pas dans cette classe.', 403, null, 'class_not_taught');
         }
 
-        if ($compte->isStudent() && in_array($classe->id, $this->inscriptions->localClasseIdsFor($compte), true)) {
+        if ($compte->isStudent()) {
             return LecteurDeLaFiche::Apprenant;
         }
 

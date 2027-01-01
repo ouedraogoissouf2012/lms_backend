@@ -6716,6 +6716,245 @@ components:
           description: "Au moins une raison : un eleve sans raison n est pas liste."
           items:
             $ref: '#/components/schemas/RaisonDeDecrochage'
+    FicheDeClasse:
+      type: object
+      additionalProperties: false
+      required: [classe, lecteur, fuseau, periode, fenetre, enseignants, charge, semaines]
+      properties:
+        classe:
+          type: object
+          additionalProperties: false
+          required: [id, libelle, effectif]
+          properties:
+            id:
+              type: integer
+              description: "Identifiant de l espace source, celui de la route."
+            libelle:
+              type: string
+            effectif:
+              type: integer
+              description: "Les eleves inscrits de la classe."
+        lecteur:
+          type: string
+          enum: [gestion, formateur, apprenant]
+          description: "A quel titre le compte lit la fiche : `formateur` est l enseignant de cette classe."
+        fuseau:
+          type: string
+          description: "Fuseau horaire de l ecole (zone IANA)."
+        periode:
+          type: object
+          nullable: true
+          description: "La periode de formation de la classe (ecole creee depuis le LMS) ; null dans une ecole KLASSCI."
+          additionalProperties: false
+          required: [libelle, debut, fin, sous_periode]
+          properties:
+            libelle:
+              type: string
+            debut:
+              type: string
+              format: date
+              nullable: true
+            fin:
+              type: string
+              format: date
+              nullable: true
+            sous_periode:
+              type: object
+              nullable: true
+              description: "La sous-periode qui contient le jour de l ecole."
+              additionalProperties: false
+              required: [libelle, debut, fin]
+              properties:
+                libelle:
+                  type: string
+                debut:
+                  type: string
+                  format: date
+                fin:
+                  type: string
+                  format: date
+        fenetre:
+          type: object
+          additionalProperties: false
+          required: [du, au]
+          properties:
+            du:
+              type: string
+              format: date
+              description: "Un lundi."
+            au:
+              type: string
+              format: date
+              description: "Un dimanche."
+        enseignants:
+          type: array
+          description: "Par nom. Aucune photo : le front affiche les initiales."
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, nom, matieres]
+            properties:
+              id:
+                type: integer
+              nom:
+                type: string
+              matieres:
+                type: array
+                items:
+                  type: string
+        charge:
+          type: object
+          nullable: true
+          description: |
+            Calculee sur les semaines PLANIFIEES de la plage (au moins une seance non facultative) ;
+            null sans aucune. Mediane des minutes de seances non facultatives, mediane a part des
+            facultatives, plus petit et plus grand nombre d evaluations d une semaine. `estimee` : une
+            seance comptee sans fin connue, sa duree supposee de 2 h.
+          additionalProperties: false
+          required: [seances_minutes, facultatives_minutes, evaluations, estimee, semaines_planifiees]
+          properties:
+            seances_minutes:
+              type: integer
+            facultatives_minutes:
+              type: integer
+            evaluations:
+              type: object
+              additionalProperties: false
+              required: [min, max]
+              properties:
+                min:
+                  type: integer
+                max:
+                  type: integer
+            estimee:
+              type: boolean
+            semaines_planifiees:
+              type: integer
+        semaines:
+          type: array
+          description: "Chaque semaine de la plage, meme vide, du lundi au dimanche."
+          items:
+            type: object
+            additionalProperties: false
+            required: [debut, fin, seances, evaluations]
+            properties:
+              debut:
+                type: string
+                format: date
+              fin:
+                type: string
+                format: date
+              seances:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SeanceDuProgramme'
+              evaluations:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvaluationDuProgramme'
+    SeanceDuProgramme:
+      type: object
+      additionalProperties: false
+      required: [id, titre, matiere, enseignant, debut, fin, fin_estimee, facultative, visio, statut, assiduite, enregistrement]
+      properties:
+        id:
+          type: integer
+          description: "Identifiant de l espace de l ecole, celui que la fiche de seance accepte."
+        titre:
+          type: string
+          nullable: true
+        matiere:
+          type: string
+          nullable: true
+        enseignant:
+          type: string
+          nullable: true
+        debut:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        fin_estimee:
+          type: boolean
+          description: "Aucune fin connue : debut + 2 h."
+        facultative:
+          type: boolean
+        visio:
+          type: boolean
+        statut:
+          type: string
+          enum: [a_venir, en_direct, en_cours, terminee]
+        assiduite:
+          type: string
+          nullable: true
+          enum: [suivie, manquee, non_suivie, justifiee, null]
+          description: |
+            Pour l apprenant, a une seance terminee, dans une ecole creee depuis le LMS ; sinon null.
+            Une seance facultative a laquelle il n est pas venu est `non_suivie`, jamais `manquee`.
+        enregistrement:
+          type: object
+          nullable: true
+          description: |
+            L enregistrement que CE lecteur atteint ; null s il n y en a aucun, ou si sa lecon lui est
+            inaccessible. `disponible` porte la lecon et le chapitre a ouvrir, et, pour l apprenant,
+            `ouvert` ; `non_diffuse` et `reserve_aux_presents` disent pourquoi il est masque.
+          additionalProperties: false
+          required: [etat, lecon_id, chapitre_id, ouvert]
+          properties:
+            etat:
+              type: string
+              enum: [disponible, non_diffuse, reserve_aux_presents, en_preparation]
+            lecon_id:
+              type: integer
+              nullable: true
+            chapitre_id:
+              type: integer
+              nullable: true
+            ouvert:
+              type: boolean
+              nullable: true
+    EvaluationDuProgramme:
+      type: object
+      additionalProperties: false
+      required: [id, titre, matiere, enseignant, en_ligne, ouverture, fin, duree_minutes, coefficient, statut, note_sur_20]
+      properties:
+        id:
+          type: integer
+        titre:
+          type: string
+          nullable: true
+        matiere:
+          type: string
+          nullable: true
+        enseignant:
+          type: string
+          nullable: true
+        en_ligne:
+          type: boolean
+        ouverture:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+          nullable: true
+        duree_minutes:
+          type: integer
+          nullable: true
+        coefficient:
+          type: number
+        statut:
+          type: string
+          enum: [a_venir, a_faire, en_cours, soumis, corrige, manquee, terminee]
+          description: |
+            Pour l apprenant : a_venir, a_faire (en ligne, ouverte, sans copie), soumis, corrige,
+            manquee (en ligne, terminee, sans copie), en_cours puis terminee (sur papier). Pour le
+            personnel : a_venir, en_cours, terminee.
+        note_sur_20:
+          type: number
+          nullable: true
+          description: "La note de la copie corrigee de l apprenant, si les resultats sont visibles."
     DecrochageDeClasse:
       type: object
       additionalProperties: false
@@ -16524,6 +16763,162 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: "Classe introuvable dans l etablissement (`class_out_of_scope`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/eleve/classes:
+    get:
+      tags:
+        - Classes
+      operationId: getMesClassesDApprenant
+      summary: "Les classes de l apprenant (frontend_lms#913)"
+      description: |
+        Les classes ou l apprenant est inscrit, par la regle qui l y admet : son inscription ACTIVE
+        (dans une ecole KLASSCI, le repli sur le miroir local `user_classes`), sans appel KLASSCI.
+        Chaque `id` est celui de l ESPACE SOURCE de l ecole, que `/lms/classes/{classe}/programme`
+        accepte : local dans une ecole creee depuis le LMS, KLASSCI dans une ecole KLASSCI. Une classe
+        sans identifiant dans cet espace n est pas listee. Par libelle, puis id. Un compte qui n est
+        pas apprenant : 403 `not_a_student`.
+      security:
+        - sanctum: []
+      responses:
+        '200':
+          description: "Les classes de l apprenant."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, libelle]
+                      properties:
+                        id:
+                          type: integer
+                          description: "Identifiant de l espace source de l ecole."
+                        libelle:
+                          type: string
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Compte qui n est pas apprenant (`not_a_student`), ou etablissement desactive."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /lms/classes/{classe}/programme:
+    get:
+      tags:
+        - Classes
+      operationId: getProgrammeDeClasse
+      summary: "La fiche d une classe : en-tete et programme semaine par semaine (frontend_lms#913)"
+      description: |
+        `classe` est l identifiant de l ESPACE SOURCE de l ecole, comme pour
+        `/lms/classes/{classe}/resultats`. Une classe d une autre ecole, ou inexistante : 404
+        `class_out_of_scope`.
+
+        **Qui la lit.** La gestion de l ecole ; l enseignant de la classe (formateur designe dans une
+        ecole creee depuis le LMS, affecte a l une de ses matieres dans une ecole KLASSCI), sinon 403
+        `class_not_taught` ; l apprenant inscrit et actif, sinon 403 `not_in_class`. `lecteur` dit a
+        quel titre (`gestion`, `formateur`, `apprenant`). Seul l apprenant y lit ses statuts : son assiduite, ses copies, ses
+        enregistrements ouverts.
+
+        **La plage.** `du` et `au` ensemble, dates du calendrier de l ecole, etendues aux semaines
+        entieres (du lundi au dimanche), 26 semaines au plus (sinon 422). Sans plage : la sous-periode
+        en cours ; sans elle, de 8 semaines avant a 4 semaines apres la semaine du jour.
+
+        **Les heures** sont des instants ISO 8601 en UTC ; `fuseau` est celui de l ecole, dans lequel
+        le front les affiche et dans lequel chaque element est range dans sa semaine.
+
+        **Sans appel KLASSCI** : seances et evaluations sont lues sur le miroir local. Dans une ecole
+        KLASSCI, ni periode (`null`), ni assiduite (`null`) : le LMS n y lit aucune presence.
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe
+          in: path
+          required: true
+          description: "Identifiant de l espace source : local dans une ecole creee depuis le LMS, KLASSCI dans une ecole KLASSCI."
+          schema:
+            type: integer
+        - name: du
+          in: query
+          required: false
+          description: "Premier jour (Y-m-d), avec `au`."
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: false
+          description: "Dernier jour (Y-m-d), avec `du`, au plus tard la fin de la 26e semaine."
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: "La fiche de la classe."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/FicheDeClasse'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Classe non enseignee (`class_not_taught`), compte non inscrit (`not_in_class`), ou etablissement desactive."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: "Classe introuvable dans l etablissement (`class_out_of_scope`)."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Plage invalide : `du` sans `au`, `au` avant `du`, ou plus de 26 semaines."
           content:
             application/json:
               schema:

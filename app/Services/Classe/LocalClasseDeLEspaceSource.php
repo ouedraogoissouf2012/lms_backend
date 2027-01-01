@@ -15,4 +15,9 @@ final class LocalClasseDeLEspaceSource implements ClasseDeLEspaceSource
             ->where('institution_id', $etablissement)
             ->find($identifiant);
     }
+
+    public function identifiant(Classe $classe): int
+    {
+        return $classe->id;
+    }
 }

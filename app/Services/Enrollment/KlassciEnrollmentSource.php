@@ -9,7 +9,9 @@ use App\Models\Matiere;
 use App\Models\User;
 use App\Models\UserClass;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Cache de sync KLASSCI : `user_classes.klassci_classe_id` ↔ `classes.klassci_id`.
@@ -85,30 +87,65 @@ final class KlassciEnrollmentSource implements EnrollmentSource
      */
     public function localStudentIdsOf(Classe $classe): array
     {
-        if (! is_numeric($classe->klassci_id)) {
-            return [];
+        return $this->localStudentIdsOfClasses([$classe])[$classe->id] ?? [];
+    }
+
+    /**
+     * frontend_lms#913 (F4b) : le même sens inverse pour plusieurs classes. La requête lit les identités KLASSCI et
+     * les établissements en `in (…)` ; chaque ligne est ensuite rendue aux classes de son identité, selon la même
+     * borne : un compte sans établissement, ou un compte de l'établissement de la classe.
+     */
+    public function localStudentIdsOfClasses(array $classes): array
+    {
+        $ids = [];
+        $parIdentite = [];
+        foreach ($classes as $classe) {
+            $ids[$classe->id] = [];
+            if (is_numeric($classe->klassci_id)) {
+                $parIdentite[(int) $classe->klassci_id][] = $classe;
+            }
+        }
+        if ($parIdentite === []) {
+            return $ids;
         }
 
-        $lignes = DB::table('user_classes')
-            ->join('users', 'users.id', '=', 'user_classes.user_id')
-            ->where('user_classes.klassci_classe_id', (int) $classe->klassci_id)
-            ->where(static fn (Builder $compte): Builder => $compte
-                ->whereNull('users.institution_id')
-                ->orWhere(static fn (Builder $borne): Builder => $borne
-                    ->whereColumn('user_classes.institution_id', 'users.institution_id')
-                    ->where('users.institution_id', $classe->institution_id)))
-            ->distinct()
-            ->orderBy('user_classes.user_id')
-            ->pluck('user_classes.user_id');
-
-        $ids = [];
-        foreach ($lignes as $id) {
-            if (is_numeric($id)) {
-                $ids[] = (int) $id;
+        foreach (self::lignesDuMiroir(array_keys($parIdentite), $classes) as $ligne) {
+            $compte = is_numeric($ligne->user_id ?? null) ? (int) $ligne->user_id : null;
+            $identite = is_numeric($ligne->klassci_classe_id ?? null) ? (int) $ligne->klassci_classe_id : null;
+            $ecole = is_numeric($ligne->institution_id ?? null) ? (int) $ligne->institution_id : null;
+            if ($compte === null || $identite === null) {
+                continue;
+            }
+            foreach ($parIdentite[$identite] ?? [] as $classe) {
+                if ($ecole === null || $ecole === $classe->institution_id) {
+                    $ids[$classe->id][] = $compte;
+                }
             }
         }
 
         return $ids;
+    }
+
+    /**
+     * @param  list<int>  $identites
+     * @param  list<Classe>  $classes
+     * @return Collection<int, stdClass>
+     */
+    private static function lignesDuMiroir(array $identites, array $classes): Collection
+    {
+        $ecoles = array_values(array_unique(array_filter(array_map(static fn (Classe $c): ?int => $c->institution_id, $classes), 'is_int')));
+
+        return DB::table('user_classes')
+            ->join('users', 'users.id', '=', 'user_classes.user_id')
+            ->whereIn('user_classes.klassci_classe_id', $identites)
+            ->where(static fn (Builder $compte): Builder => $compte
+                ->whereNull('users.institution_id')
+                ->orWhere(static fn (Builder $borne): Builder => $borne
+                    ->whereColumn('user_classes.institution_id', 'users.institution_id')
+                    ->whereIn('users.institution_id', $ecoles)))
+            ->distinct()
+            ->orderBy('user_classes.user_id')
+            ->get(['user_classes.klassci_classe_id', 'user_classes.user_id', 'users.institution_id']);
     }
 
     public function classeIdsForTeacher(User $teacher): array

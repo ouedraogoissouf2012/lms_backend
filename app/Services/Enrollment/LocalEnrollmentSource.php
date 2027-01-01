@@ -42,10 +42,20 @@ final class LocalEnrollmentSource implements EnrollmentSource
      */
     public function localStudentIdsOf(Classe $classe): array
     {
-        $ids = [];
-        foreach (DB::table('classe_etudiant')->where('classe_id', $classe->getKey())->where('statut', ClasseEtudiantStatut::Actif->value)->orderBy('user_id')->pluck('user_id') as $id) {
-            if (is_numeric($id)) {
-                $ids[] = (int) $id;
+        return $this->localStudentIdsOfClasses([$classe])[$classe->id] ?? [];
+    }
+
+    public function localStudentIdsOfClasses(array $classes): array
+    {
+        $ids = array_fill_keys(array_map(static fn (Classe $classe): int => $classe->id, $classes), []);
+        if ($ids === []) {
+            return [];
+        }
+
+        $lignes = DB::table('classe_etudiant')->whereIn('classe_id', array_keys($ids))->where('statut', ClasseEtudiantStatut::Actif->value)->orderBy('user_id')->get(['classe_id', 'user_id']);
+        foreach ($lignes as $ligne) {
+            if (is_numeric($ligne->classe_id ?? null) && is_numeric($ligne->user_id ?? null)) {
+                $ids[(int) $ligne->classe_id][] = (int) $ligne->user_id;
             }
         }
 

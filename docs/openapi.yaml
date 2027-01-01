@@ -17205,6 +17205,117 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /lms/enseignant/classes/synthese:
+    get:
+      tags:
+        - Classes
+      operationId: getSyntheseDesClassesDeLEnseignant
+      summary: "La synthese des classes de l enseignant (frontend_lms#913, F4b)"
+      description: |
+        Une ligne par classe que l enseignant enseigne (`classeIdsForTeacher`), designee par l identifiant
+        de l ESPACE SOURCE de l ecole, que `/lms/classes/{classe}/programme` accepte ; une classe sans
+        identifiant dans cet espace n est pas listee. Par libelle, puis id.
+
+        Perimetre : SES seances terminees, non facultatives, dans la fenetre de CHAQUE classe (celle de la
+        fiche : `du` et `au`, sinon la sous-periode en cours, sinon 8 semaines avant et 4 apres).
+        `presence_moyenne` est le taux de presence du LMS (present + retard, sur present + retard +
+        absences NON justifiees), en pourcentage entier ; `null` sans seance comptee. `absents` compte les
+        absences (eleve x seance), justifiees comprises ; `absents_ayant_ouvert`, celles dont l eleve a
+        ouvert l enregistrement ; `ouvertures`, les eleves de la classe qui ont ouvert l enregistrement
+        disponible de chaque seance, additionnes. Ecole KLASSCI : aucune presence lue, `presence_moyenne`,
+        `absents` et `absents_ayant_ouvert` valent `null`. Tout compte qui n est pas enseignant (gestion et
+        supradmin compris) : 403 `not_a_teacher`.
+      security:
+        - sanctum: []
+      parameters:
+        - name: du
+          in: query
+          required: false
+          description: "Premier jour (Y-m-d), avec `au`."
+          schema:
+            type: string
+            format: date
+        - name: au
+          in: query
+          required: false
+          description: "Dernier jour (Y-m-d), avec `du`, au plus tard la fin de la 26e semaine."
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: "Une ligne par classe de l enseignant."
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [success, data]
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, libelle, effectif, seances, presence_moyenne, absents, absents_ayant_ouvert, ouvertures]
+                      properties:
+                        id:
+                          type: integer
+                          description: "Identifiant de l espace source de l ecole."
+                        libelle:
+                          type: string
+                        effectif:
+                          type: integer
+                          minimum: 0
+                        seances:
+                          type: integer
+                          minimum: 0
+                          description: "Seances comptees."
+                        presence_moyenne:
+                          type: integer
+                          nullable: true
+                          minimum: 0
+                          maximum: 100
+                        absents:
+                          type: integer
+                          nullable: true
+                          minimum: 0
+                        absents_ayant_ouvert:
+                          type: integer
+                          nullable: true
+                          minimum: 0
+                        ouvertures:
+                          type: integer
+                          minimum: 0
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: "Compte qui n est pas enseignant (`not_a_teacher`), ou etablissement desactive."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: "Plage invalide : `du` sans `au`, `au` avant `du`, ou plus de 26 semaines."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /lms/suivi/decrochage/reglages:
     get:
       tags:

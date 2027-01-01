@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\API\LMS\FicheDeClasseController;
 use App\Http\Controllers\API\LMS\MesClassesDApprenantController;
+use App\Http\Controllers\API\LMS\SyntheseDesClassesController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,4 +23,8 @@ Route::middleware(['auth:sanctum', 'klassci.sync'])->prefix('lms')->group(functi
     Route::get('/classes/{classe}/programme', [FicheDeClasseController::class, 'programme'])
         ->whereNumber('classe')
         ->name('lms.classes.programme');
+
+    // F4b : la synthèse des classes de l'enseignant ; l'accès est décidé par le contrôleur (`not_a_teacher`).
+    Route::get('/enseignant/classes/synthese', [SyntheseDesClassesController::class, 'index'])
+        ->name('lms.enseignant.classes.synthese');
 });

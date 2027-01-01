@@ -40,22 +40,46 @@ final class CompositeEnrollmentSource implements EnrollmentSource
      */
     public function localStudentIdsOf(Classe $classe): array
     {
-        $parLePivot = $this->local->localStudentIdsOf($classe);
-        $parLeRepli = $this->klassci->localStudentIdsOf($classe);
+        return $this->localStudentIdsOfClasses([$classe])[$classe->id] ?? [];
+    }
 
-        if ($parLeRepli === []) {
-            return $parLePivot;
+    public function localStudentIdsOfClasses(array $classes): array
+    {
+        $parLePivot = $this->local->localStudentIdsOfClasses($classes);
+        $parLeRepli = $this->klassci->localStudentIdsOfClasses($classes);
+        $avecUneLigneActive = self::avecUneLigneActive(array_values(array_unique(array_merge(...array_values($parLeRepli)))));
+
+        $ids = [];
+        foreach ($parLePivot as $classe => $pivot) {
+            $repli = $parLeRepli[$classe] ?? [];
+            if ($repli === []) {
+                $ids[$classe] = $pivot;
+
+                continue;
+            }
+            $fusion = array_values(array_unique([...$pivot, ...array_diff($repli, $avecUneLigneActive)]));
+            sort($fusion);
+            $ids[$classe] = $fusion;
         }
 
-        $avecUneLigneActive = [];
-        foreach (DB::table('classe_etudiant')->whereIn('user_id', $parLeRepli)->where('statut', ClasseEtudiantStatut::Actif->value)->pluck('user_id') as $id) {
+        return $ids;
+    }
+
+    /**
+     * @param  list<int>  $comptes
+     * @return list<int>
+     */
+    private static function avecUneLigneActive(array $comptes): array
+    {
+        $ids = [];
+        if ($comptes === []) {
+            return $ids;
+        }
+        foreach (DB::table('classe_etudiant')->whereIn('user_id', $comptes)->where('statut', ClasseEtudiantStatut::Actif->value)->pluck('user_id') as $id) {
             if (is_numeric($id)) {
-                $avecUneLigneActive[] = (int) $id;
+                $ids[] = (int) $id;
             }
         }
-
-        $ids = array_values(array_unique([...$parLePivot, ...array_diff($parLeRepli, $avecUneLigneActive)]));
-        sort($ids);
 
         return $ids;
     }

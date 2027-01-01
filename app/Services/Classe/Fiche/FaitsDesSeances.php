@@ -86,7 +86,7 @@ final readonly class FaitsDesSeances
      * @param  list<int>  $chapitres
      * @return array<int, array<int, string>>
      */
-    private static function ouvertures(int $ecole, array $eleves, array $chapitres): array
+    public static function ouvertures(int $ecole, array $eleves, array $chapitres): array
     {
         $ouvertures = [];
         if ($eleves === [] || $chapitres === []) {

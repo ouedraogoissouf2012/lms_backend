@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Services\Classe\Fiche;
 
 use App\Models\Classe;
+use App\Models\Seance;
 use App\Services\Seances\KlassciSeanceDesigneeStricte;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * École KLASSCI : la séance du miroir désigne la classe par son identité KLASSCI (`klassci_classe_id`), et
@@ -19,22 +21,34 @@ final class KlassciSeancesDeLaClasse implements SeancesDeLaClasse
 {
     public function dans(Classe $classe, CarbonInterface $du, CarbonInterface $au): array
     {
-        if ($classe->klassci_id === null) {
-            return [];
-        }
+        return $this->dansLesPlages([new PlageDeLaClasse($classe, $du, $au)])[$classe->id] ?? [];
+    }
+
+    public function dansLesPlages(array $plages): array
+    {
+        $parClasse = LocalesSeancesDeLaClasse::parPlage(
+            $plages,
+            'klassci_classe_id',
+            static fn (Classe $classe): ?int => is_numeric($classe->klassci_id) ? (int) $classe->klassci_id : null,
+            static fn (Builder $seances): Builder => $seances->whereNotNull('klassci_seance_id'),
+        );
 
         $lues = [];
-        $seances = LocalesSeancesDeLaClasse::bornees($classe->institution_id, $du, $au)
-            ->where('klassci_classe_id', $classe->klassci_id)
-            ->whereNotNull('klassci_seance_id')
-            ->get();
-        foreach ($seances as $seance) {
-            $lue = $seance->klassci_seance_id === null ? null : SeanceDuProgramme::depuis($seance, $seance->klassci_seance_id, $seance->enseignant_nom);
-            if ($lue !== null) {
-                $lues[] = $lue;
+        foreach ($parClasse as $classe => $seances) {
+            $lues[$classe] = [];
+            foreach ($seances as $seance) {
+                $lue = self::lue($seance);
+                if ($lue !== null) {
+                    $lues[$classe][] = $lue;
+                }
             }
         }
 
         return $lues;
+    }
+
+    private static function lue(Seance $seance): ?SeanceDuProgramme
+    {
+        return $seance->klassci_seance_id === null ? null : SeanceDuProgramme::depuis($seance, $seance->klassci_seance_id, $seance->enseignant_nom);
     }
 }

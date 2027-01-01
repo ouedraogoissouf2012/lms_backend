@@ -35,13 +35,32 @@ final class ElevesDeLaClasse
      */
     public function de(Classe $classe, ?int $institutionId): Collection
     {
-        return User::query()
-            ->whereKey($this->inscriptions->localStudentIdsOf($classe))
+        return $this->desClasses([$classe], $institutionId)[$classe->id] ?? new Collection;
+    }
+
+    /**
+     * frontend_lms#913 (F4b) : la même règle pour plusieurs classes d'un même établissement, en un nombre de requêtes
+     * qui ne dépend pas du nombre de classes ({@see EnrollmentSource::localStudentIdsOfClasses()}).
+     *
+     * @param  list<Classe>  $classes
+     * @return array<int, Collection<int, User>> par id de classe, dans l'ordre reçu
+     */
+    public function desClasses(array $classes, ?int $institutionId): array
+    {
+        $inscrits = $this->inscriptions->localStudentIdsOfClasses($classes);
+        if ($inscrits === []) {
+            return [];
+        }
+
+        $eleves = User::query()
+            ->whereKey(array_values(array_unique(array_merge(...array_values($inscrits)))))
             ->where('institution_id', $institutionId)
             ->orderBy('id')
             ->get()
             ->filter(static fn (User $eleve): bool => (is_numeric($eleve->institution_id) ? (int) $eleve->institution_id : null) === $institutionId
                 && $eleve->isStudent())
-            ->values();
+            ->keyBy('id');
+
+        return array_map(static fn (array $ids): Collection => $eleves->only($ids)->values(), $inscrits);
     }
 }

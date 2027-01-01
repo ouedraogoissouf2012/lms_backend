@@ -19,4 +19,14 @@ interface SeancesDeLaClasse
 {
     /** @return list<SeanceDuProgramme> */
     public function dans(Classe $classe, CarbonInterface $du, CarbonInterface $au): array;
+
+    /**
+     * frontend_lms#913 (F4b) : la même règle pour plusieurs classes, chacune sur SA plage, en un nombre de requêtes
+     * qui ne dépend pas du nombre de classes. {@see dans()} en est le cas d'une seule classe. Une plage par classe.
+     *
+     * @param  list<PlageDeLaClasse>  $plages
+     * @return array<int, list<SeanceDuProgramme>> par id de classe, dans l'ordre des plages ; une classe sans séance
+     *                                             a sa clé, vide
+     */
+    public function dansLesPlages(array $plages): array;
 }

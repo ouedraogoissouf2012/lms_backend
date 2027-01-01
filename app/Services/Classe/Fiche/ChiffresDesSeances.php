@@ -41,7 +41,7 @@ final class ChiffresDesSeances
     public function poser(array $lignes, Collection $eleves, int $ecole, User $lecteur, LecteurDeLaFiche $role, PresencesDeLEleve $presences): array
     {
         $chiffrees = array_filter($lignes, fn (array $l): bool => $role === LecteurDeLaFiche::Gestion
-            || ($role === LecteurDeLaFiche::Formateur && $this->visio->teacherOwns($l['seance']->seance, $lecteur)));
+            || $role === LecteurDeLaFiche::Formateur);
         if ($chiffrees === []) {
             return $lignes;
         }

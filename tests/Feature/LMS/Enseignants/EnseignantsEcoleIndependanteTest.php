@@ -93,8 +93,9 @@ final class EnseignantsEcoleIndependanteTest extends TestCase
     /**
      * Les détails : les matières où il est désigné, avec leurs classes, et ses
      * classes. Les ids des classes sont ceux de `/proxy/classes`. Rien de ce
-     * que le LMS ne tient (heures, taux, séances, filière, niveau) n'est
-     * inventé : `null`, et aucun bloc `statistiques` (D120).
+     * que le LMS ne tient (heures, taux, séances) n'est inventé : `null`, et
+     * aucun bloc `statistiques` (D120). Ces classes n'ont pas de rattachement :
+     * filière et niveau `null` (le cas rattaché : `LeRattachementSeLitPartoutTest`, #1969).
      */
     public function test_les_details_portent_les_designations_locales_sans_statistiques(): void
     {

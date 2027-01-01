@@ -7,8 +7,10 @@ namespace App\Http\Controllers\API\LMS;
 use App\Exceptions\BusinessException;
 use App\Exceptions\ConflitDHoraireException;
 use App\Http\Controllers\AuthenticatedController;
+use App\Http\Requests\ResponsablesEligiblesRequest;
 use App\Http\Requests\StoreLocalSeanceRequest;
 use App\Http\Requests\UpdateLocalSeanceRequest;
+use App\Models\User;
 use App\Services\Seances\Conflits\ConflitsDHoraire;
 use App\Services\Seances\CreationDeSeance;
 use App\Services\Seances\ModificationDeSeance;
@@ -25,6 +27,9 @@ use Illuminate\Http\JsonResponse;
  * (404, « Classe introuvable dans cet établissement. »), et non un 500 : aucun
  * rendu global de BusinessException n'existe, le contrôleur l'attrape donc,
  * comme LMSClasseMatiereController.
+ *
+ * #1941 (point 3) — GET /api/lms/seances/responsables-eligibles : les enseignants que la
+ * gestion peut nommer responsables d'une séance du couple, et celui que le serveur propose.
  */
 final class LMSSeanceCrudController extends AuthenticatedController
 {
@@ -59,6 +64,30 @@ final class LMSSeanceCrudController extends AuthenticatedController
         }
 
         return $this->successResponse($seance, 'Séance modifiée');
+    }
+
+    /**
+     * #1941 (point 3) : la liste du champ « Enseignant responsable », par la source de l'école.
+     * `activation_en_attente` suit la règle de #1950 : un booléen pour la gestion, `null` sinon.
+     */
+    public function responsablesEligibles(ResponsablesEligiblesRequest $request, CreationDeSeance $creation): JsonResponse
+    {
+        $lecteur = $this->authenticatedUser($request);
+        try {
+            $choix = $creation->responsablesEligibles($lecteur, $request->classe(), $request->matiere());
+        } catch (BusinessException $e) {
+            return $this->errorResponse($e->getMessage(), $e->statutHttp(), reason: $e->reason);
+        }
+
+        $eligibles = array_map(static fn (User $enseignant): array => [
+            'id' => (int) $enseignant->id,
+            'nom' => $enseignant->name,
+            'activation_en_attente' => $lecteur->isManager() ? (bool) $enseignant->activation_en_attente : null,
+        ], $choix['eligibles']);
+
+        return $this->successResponse($eligibles, 'Responsables éligibles', meta: [
+            'responsable_propose_id' => $choix['propose']?->id,
+        ]);
     }
 
     /**

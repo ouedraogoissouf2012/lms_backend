@@ -42,6 +42,8 @@ final class UpdateLocalSeanceRequest extends FormRequest
             // vérifie sur les valeurs finales, dans la source (LocalModificationDeSeance).
             'fin_seance' => ['sometimes', 'nullable', 'date', 'regex:'.StoreLocalSeanceRequest::DATE_ISO_AVEC_DECALAGE],
             'forcer_conflit' => 'sometimes|boolean',
+            // #1941 (point 3) : l'éligibilité est vérifiée par la source (ResponsablesEligibles).
+            'responsable_id' => 'sometimes|nullable|integer|min:1',
         ];
     }
 }

@@ -3653,6 +3653,18 @@ components:
         forcer_conflit:
           type: boolean
           description: "Passer outre un conflit d'horaire (409 `seance_schedule_conflict`) : la gestion seule ; un enseignant recoit 403 `conflict_override_forbidden`."
+        responsable_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: |
+            #1941 (point 3) : l'enseignant RESPONSABLE, que la gestion choisit parmi les eligibles du
+            couple classe + matiere (`GET /lms/seances/responsables-eligibles`) : le formateur du
+            couple et les enseignants de la grille hebdomadaire en vigueur. `null` laisse la seance a
+            la gestion ; sans classe ou sans matiere, seul `null` est accepte. Absent, le serveur
+            garde son choix (le formateur du couple). Un enseignant qui cree sa seance en reste le
+            responsable : il ne nomme que lui-meme. Tout autre choix rend 422
+            `responsable_non_eligible`.
 
     SeanceLocaleCreated:
       type: object
@@ -3824,6 +3836,72 @@ components:
           enum:
             - subject_not_in_class_program
 
+    # #1941 (point 3) - un responsable de seance qui n'est pas eligible.
+    ResponsableNonEligible:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - message
+        - reason
+      properties:
+        success:
+          type: boolean
+          enum:
+            - false
+        message:
+          type: string
+        reason:
+          type: string
+          enum:
+            - responsable_non_eligible
+
+    # #1941 (point 3) - GET /lms/seances/responsables-eligibles.
+    ResponsablesEligibles:
+      type: object
+      additionalProperties: false
+      required:
+        - success
+        - message
+        - data
+        - meta
+      properties:
+        success:
+          type: boolean
+          enum:
+            - true
+        message:
+          type: string
+        data:
+          type: array
+          description: "Les eligibles, par nom."
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - nom
+              - activation_en_attente
+            properties:
+              id:
+                type: integer
+              nom:
+                type: string
+              activation_en_attente:
+                type: boolean
+                nullable: true
+                description: "Le compte attend son activation : un booleen pour la gestion, `null` pour un enseignant (#1950)."
+        meta:
+          type: object
+          additionalProperties: false
+          required:
+            - responsable_propose_id
+          properties:
+            responsable_propose_id:
+              type: integer
+              nullable: true
+              description: "Le responsable que le serveur retient si le champ est absent, pour preremplir le formulaire."
+
     # #1121 - modifier une seance (PUT|PATCH /lms/seances/{seanceId}).
     SeanceLocaleModification:
       type: object
@@ -3860,6 +3938,15 @@ components:
         forcer_conflit:
           type: boolean
           description: "Comme a la creation : la gestion seule passe outre un conflit d'horaire."
+        responsable_id:
+          type: integer
+          minimum: 1
+          nullable: true
+          description: |
+            #1941 (point 3) : corriger le responsable sans recreer la seance, selon la regle de la
+            creation, pour la classe FINALE et la matiere de la seance ; 422
+            `responsable_non_eligible` sinon. Absent, il ne change pas. Un nouveau responsable doit
+            etre libre a ce creneau (409 `seance_schedule_conflict`).
 
     SeanceLocaleModifiee:
       type: object
@@ -3909,6 +3996,10 @@ components:
             classe_nom:
               type: string
               nullable: true
+            responsable_id:
+              type: integer
+              nullable: true
+              description: "#1941 : le responsable de la seance, `null` si elle reste a la gestion."
 
     SeanceModificationRefusee:
       type: object
@@ -10166,13 +10257,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ConflitDHoraireRefus'
         '422':
-          description: "Charge invalide (`errors`), ou matiere hors du programme de la classe (`reason` `subject_not_in_class_program`)."
+          description: "Charge invalide (`errors`), matiere hors du programme de la classe (`reason` `subject_not_in_class_program`), ou responsable non eligible (`responsable_non_eligible`, #1941)."
           content:
             application/json:
               schema:
                 oneOf:
                   - $ref: '#/components/schemas/SeanceLocaleInvalide'
                   - $ref: '#/components/schemas/SeanceLocaleHorsProgramme'
+                  - $ref: '#/components/schemas/ResponsableNonEligible'
 
   /lms/seances/{seanceId}/appel:
     get:
@@ -11310,7 +11402,7 @@ paths:
                   - $ref: '#/components/schemas/SeanceModificationRefusee'
                   - $ref: '#/components/schemas/ConflitDHoraireRefus'
         '422':
-          description: "Charge invalide (`errors`), classe hors du programme de la matiere (`subject_not_in_class_program`), ou fin qui ne suit pas le debut final (`seance_end_before_start`, #1668)."
+          description: "Charge invalide (`errors`), classe hors du programme de la matiere (`subject_not_in_class_program`), fin qui ne suit pas le debut final (`seance_end_before_start`, #1668), ou responsable non eligible (`responsable_non_eligible`, #1941)."
           content:
             application/json:
               schema:
@@ -11318,6 +11410,7 @@ paths:
                   - $ref: '#/components/schemas/SeanceLocaleInvalide'
                   - $ref: '#/components/schemas/SeanceLocaleHorsProgramme'
                   - $ref: '#/components/schemas/SeanceModificationRefusee'
+                  - $ref: '#/components/schemas/ResponsableNonEligible'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     patch:
@@ -11396,7 +11489,7 @@ paths:
                   - $ref: '#/components/schemas/SeanceModificationRefusee'
                   - $ref: '#/components/schemas/ConflitDHoraireRefus'
         '422':
-          description: "Charge invalide (`errors`), classe hors du programme de la matiere (`subject_not_in_class_program`), ou fin qui ne suit pas le debut final (`seance_end_before_start`, #1668)."
+          description: "Charge invalide (`errors`), classe hors du programme de la matiere (`subject_not_in_class_program`), fin qui ne suit pas le debut final (`seance_end_before_start`, #1668), ou responsable non eligible (`responsable_non_eligible`, #1941)."
           content:
             application/json:
               schema:
@@ -11404,6 +11497,7 @@ paths:
                   - $ref: '#/components/schemas/SeanceLocaleInvalide'
                   - $ref: '#/components/schemas/SeanceLocaleHorsProgramme'
                   - $ref: '#/components/schemas/SeanceModificationRefusee'
+                  - $ref: '#/components/schemas/ResponsableNonEligible'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -12280,6 +12374,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /lms/seances/responsables-eligibles:
+    get:
+      tags:
+        - Visio
+      operationId: listResponsablesEligibles
+      summary: "Les responsables eligibles d'une seance (#1941)"
+      description: |
+        Decision du user du 01/01/2027 : le champ « Enseignant responsable » de Nouvelle seance et
+        de Modifier. Les eligibles du couple classe + matiere sont les enseignants de l'ecole
+        (comptes en attente d'activation compris) qui en sont le formateur (`classe_matiere`) ou
+        l'enseignant d'une ligne de la grille hebdomadaire EN VIGUEUR de la classe pour cette
+        matiere. Sans classe ou sans matiere : aucun. `meta.responsable_propose_id` est le choix
+        du serveur quand le champ est absent, qui preremplit le formulaire.
+
+        Memes roles que la creation (`seances.gerer`). Une classe ou une matiere d'une autre ecole
+        rend 404, une matiere hors du programme de la classe 422, comme a la creation.
+
+        **Ecole creee depuis KLASSCI** : 403 `seance_managed_by_klassci`, comme la creation.
+      security:
+        - sanctum: []
+      parameters:
+        - name: classe_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: matiere_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: "Les eligibles, par nom, et le responsable propose."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResponsablesEligibles'
+        '400':
+          $ref: '#/components/responses/EtablissementInconnu'
+        '401':
+          description: "Non authentifie"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeanceLocaleRefus'
+        '403':
+          description: "Ecole creee depuis KLASSCI (`seance_managed_by_klassci`), ou role sans `seances.gerer`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeanceLocaleInterdite'
+        '404':
+          description: "Classe ou matiere hors de l'etablissement."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeanceLocaleHorsEtablissement'
+        '422':
+          description: "Parametre invalide (`errors`), ou matiere hors du programme de la classe (`subject_not_in_class_program`)."
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SeanceLocaleInvalide'
+                  - $ref: '#/components/schemas/SeanceLocaleHorsProgramme'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /lms/seances/upcoming:
     get:
       tags:

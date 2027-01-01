@@ -347,3 +347,18 @@ La recette du 22/12 (SEA03) demandait les séances passées, avec ou sans visio,
 - **La route** : `GET /lms/seances?du=…&au=…`, mêmes rôles, filtres et carte qu'`upcoming` ; 92 jours d'écart au plus.
 - **L'invitation du responsable** : `enseignant.activation_en_attente`, booléen pour la gestion d'une école créée depuis
   le LMS, `null` pour tout autre lecteur et dans une école KLASSCI.
+
+## Amendement : le responsable choisi (2027-01-01, #1941, point 3)
+
+Décision du user du 01/01/2027 : la gestion choisit le responsable d'une séance, en création et en modification,
+parmi les seuls éligibles du couple classe + matière.
+
+- **Les éligibles** (`ResponsablesEligibles`) : les enseignants de l'école, comptes en attente d'activation compris, qui
+  sont le formateur du couple (`classe_matiere`) ou l'enseignant d'une ligne de la grille hebdomadaire en vigueur de la
+  classe pour cette matière. Sans classe ou sans matière, aucun.
+- **Le port s'élargit** : `CreationDeSeance::responsablesEligibles(User, ?classe, ?matiere)` rend la liste et le
+  responsable que le serveur propose (`pourLaCreation`). La source KLASSCI refuse, 403 `seance_managed_by_klassci`,
+  comme la création. La route : `GET /lms/seances/responsables-eligibles`, permission `seances.gerer`.
+- **POST et PUT** acceptent `responsable_id` : un non éligible rend 422 `responsable_non_eligible`, `null` laisse la
+  séance à la gestion, l'enseignant ne nomme que lui-même. Absent, la création garde `pourLaCreation` et la
+  modification ne change rien. Un nouveau responsable doit être libre à ce créneau.

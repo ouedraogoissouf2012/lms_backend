@@ -102,6 +102,10 @@ Route::middleware(['auth:sanctum', 'klassci.sync'])->prefix('lms')->group(functi
         ->whereNumber('seanceId')
         ->middleware(['permission:seances.gerer']);
 
+    // #1941 (point 3) : les responsables éligibles d'une séance du couple classe + matière.
+    Route::get('/seances/responsables-eligibles', [LMSSeanceCrudController::class, 'responsablesEligibles'])
+        ->name('lms.seances.responsables-eligibles')->middleware('permission:seances.gerer');
+
     // Séances à venir (pré-création rooms)
     Route::get('/seances/upcoming', [LMSSeancesListController::class, 'upcomingSeances'])
         ->name('lms.seances.upcoming');

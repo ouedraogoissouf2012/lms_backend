@@ -52,6 +52,8 @@ final class StoreLocalSeanceRequest extends FormRequest
             'facultative' => 'sometimes|boolean',
             // #1668 : passer outre un conflit d'horaire ; la gestion seule (ConflitsDHoraire).
             'forcer_conflit' => 'sometimes|boolean',
+            // #1941 (point 3) : absent, le serveur choisit ; l'éligibilité est vérifiée par la source.
+            'responsable_id' => 'sometimes|nullable|integer|min:1',
         ];
     }
 }

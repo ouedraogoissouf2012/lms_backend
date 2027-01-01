@@ -64,8 +64,7 @@ final class ResponsablesEligibles
         return User::query()->withoutGlobalScope('institution')
             ->where('institution_id', $ecole)
             ->whereIn('role', Role::Enseignant->aliases())
-            // SONDE D74 (a revertir) : tout enseignant de l'ecole devient eligible.
-            ->where(static fn (Builder $affectes): Builder => $affectes->whereNotNull('id')->orWhereIn('id', $duCouple)->orWhereIn('id', $deLaGrille))
+            ->where(static fn (Builder $affectes): Builder => $affectes->whereIn('id', $duCouple)->orWhereIn('id', $deLaGrille))
             ->orderBy('name')
             ->orderBy('id')
             ->get();

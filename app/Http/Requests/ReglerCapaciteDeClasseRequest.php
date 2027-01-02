@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Services\Catalogue\CapaciteDeClasse;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -30,12 +31,28 @@ final class ReglerCapaciteDeClasseRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'effectif' => ['present', 'nullable', 'integer', 'min:0', 'max:'.CapaciteDeClasse::MAXIMUM],
+            // #1967 (CL09) : `effectif` reste EXIGÉ (nul compris) sauf si « Sans limite » est choisi explicitement.
+            'effectif' => ['present_unless:sans_limite,true,1', 'nullable', 'integer', 'min:0', 'max:'.CapaciteDeClasse::MAXIMUM],
+            'sans_limite' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /** #1967 (CL09) : un nombre de places ET « Sans limite » se contredisent. */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v): void {
+            if ($this->boolean('sans_limite') && $this->integer('effectif') > 0) {
+                $v->errors()->add('sans_limite', 'Choisissez un nombre de places ou « Sans limite », pas les deux.');
+            }
+        });
     }
 
     public function capacite(): ?int
     {
+        if ($this->boolean('sans_limite')) {
+            return null;
+        }
+
         return $this->filled('effectif') ? $this->integer('effectif') : null;
     }
 }

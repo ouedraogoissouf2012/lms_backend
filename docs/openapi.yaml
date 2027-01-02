@@ -594,6 +594,18 @@ components:
           maximum: 10000
           nullable: true
           default: 0
+        sans_limite:
+          type: boolean
+          description: |
+            #1967 (recette CL09) : « Sans limite », choisi EXPLICITEMENT. Vrai avec un nombre de places
+            (`effectif` > 0) : 422 sur `sans_limite`. Premier temps tolerant : l ancien envoi (`effectif`
+            nul ou absent) vaut encore sans limite.
+        emettre_code:
+          type: boolean
+          default: false
+          description: |
+            #1967 (recette CL10) : emettre le code d inscription AVEC la classe, en un seul geste et une
+            seule transaction. Le code est rendu dans `data.code_inscription` de la reponse 201.
         training_session_id:
           type: integer
           minimum: 1
@@ -996,6 +1008,12 @@ components:
               type: integer
               nullable: true
               description: "La CAPACITE de la classe (#1358) ; `null` quand elle n est pas renseignee."
+            code_inscription:
+              type: string
+              nullable: true
+              description: |
+                #1967 (recette CL10) : le code d inscription emis avec la classe (`emettre_code`), rendu en
+                clair cette seule fois ; `null` sans la demande.
             filiere:
               $ref: '#/components/schemas/StructureRattachee'
             niveau:
@@ -19750,8 +19768,10 @@ paths:
         generale de la classe. `effectif` est la CAPACITE que l inscription par code
         respecte (#1115) : une classe complete refuse les NOUVELLES adhesions.
 
-        `effectif` est EXIGE, nul compris : `null` ou 0 retire la limite. Baisser la
-        capacite sous l effectif actuel n expulse personne.
+        `effectif` est EXIGE, nul compris : `null` ou 0 retire la limite, SAUF si
+        `sans_limite` est vrai (#1967, recette CL09 : le choix explicite). Les deux
+        ensemble (`effectif` > 0 et `sans_limite` vrai) : 422. Baisser la capacite
+        sous l effectif actuel n expulse personne.
 
         Reserve aux etablissements qui tiennent leur propre catalogue : en ecole
         KLASSCI, la capacite vient de KLASSCI (403 `catalogue_managed_by_klassci`).
@@ -19770,14 +19790,16 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - effectif
               properties:
                 effectif:
                   type: integer
                   minimum: 0
                   maximum: 10000
                   nullable: true
+                  description: "Exige (nul compris) sauf si `sans_limite` est vrai."
+                sans_limite:
+                  type: boolean
+                  description: "#1967 (CL09) : « Sans limite », choisi explicitement."
       responses:
         '200':
           description: "Capacite enregistree, ou retiree"

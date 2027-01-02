@@ -10,8 +10,8 @@ use App\Http\Controllers\Concerns\RespondsWithJson;
 use App\Http\Presenters\ClasseEnVue;
 use App\Http\Requests\StoreClasseRequest;
 use App\Http\Requests\UpdateClasseRequest;
-use App\Services\Catalogue\NouvelleClasse;
 use App\Services\Catalogue\LocalClasseEditor;
+use App\Services\Catalogue\NouvelleClasse;
 use Illuminate\Http\JsonResponse;
 
 /**

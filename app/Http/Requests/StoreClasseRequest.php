@@ -54,9 +54,6 @@ final class StoreClasseRequest extends FormRequest
         ];
     }
 
-    /**
-     * @return array{libelle: string, code: string|null, description: string|null, effectif: int, training_session_id: int|null, filiere_id?: int|null, niveau_id?: int|null}
-     */
     /** #1967 (CL09) : un nombre de places ET « Sans limite » se contredisent. */
     public function withValidator(Validator $validator): void
     {
@@ -73,6 +70,9 @@ final class StoreClasseRequest extends FormRequest
         return $this->boolean('emettre_code');
     }
 
+    /**
+     * @return array{libelle: string, code: string|null, description: string|null, effectif: int, training_session_id: int|null, filiere_id?: int|null, niveau_id?: int|null}
+     */
     public function donnees(): array
     {
         return [

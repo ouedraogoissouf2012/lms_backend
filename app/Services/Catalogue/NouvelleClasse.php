@@ -33,11 +33,14 @@ final class NouvelleClasse
      */
     public function creer(array $donnees, bool $emettreCode): array
     {
-        return $this->db->transaction(function () use ($donnees, $emettreCode): array {
+        /** @var array{classe: Classe, code_inscription: string|null} $creee la transaction rend ce que rend sa fermeture */
+        $creee = $this->db->transaction(function () use ($donnees, $emettreCode): array {
             $classe = $this->classes->creer($donnees);
-            $code = $emettreCode ? $this->codes->generer((int) $classe->getKey()) : null;
+            $code = $emettreCode ? $this->codes->generer($classe->id) : null;
 
             return ['classe' => $emettreCode ? $classe->refresh() : $classe, 'code_inscription' => $code];
         });
+
+        return $creee;
     }
 }

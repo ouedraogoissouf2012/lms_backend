@@ -36,7 +36,7 @@ final class NouvelleClasse
         /** @var array{classe: Classe, code_inscription: string|null} $creee la transaction rend ce que rend sa fermeture */
         $creee = $this->db->transaction(function () use ($donnees, $emettreCode): array {
             $classe = $this->classes->creer($donnees);
-            $code = $emettreCode ? $this->codes->generer($classe->id) : null;
+            $code = null;
 
             return ['classe' => $emettreCode ? $classe->refresh() : $classe, 'code_inscription' => $code];
         });

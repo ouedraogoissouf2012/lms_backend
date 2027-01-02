@@ -19657,9 +19657,9 @@ paths:
         - Session de formation
       summary: "Rattacher une classe a une Periode, ou l en detacher"
       description: |
-        Un geste NOMME (#1208), pas une modification generale de la classe. Il rend
-        reelles les regles deja ecrites : une Periode close ferme les codes de ses
-        classes (#897), et `is_active` d une classe suit sa Periode.
+        Un geste NOMME (#1208), pas une modification generale de la classe. La
+        Periode ne ferme plus les codes de ses classes (#1977, decision du
+        01/01/2027) : un code n est refuse que si la classe est archivee ou pleine.
 
         `training_session_id` est EXIGE, nul compris : `null` detache la classe, et
         les inscriptions deja faites sont conservees.

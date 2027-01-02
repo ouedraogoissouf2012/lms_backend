@@ -4591,6 +4591,7 @@ components:
         - nom_demandeur
         - email_demandeur
         - nom_ecole
+        - type_etablissement
         - usage_prevu
       properties:
         nom_demandeur:
@@ -4614,8 +4615,7 @@ components:
           example: "Cabinet Kouassi Formation"
         type_etablissement:
           type: string
-          nullable: true
-          enum: [universite_ou_grande_ecole, superieur_prive, lycee_ou_college, centre_de_formation_professionnelle, autre, null]
+          enum: [universite_ou_grande_ecole, superieur_prive, lycee_ou_college, centre_de_formation_professionnelle, autre]
           description: |
             #1976 (frontend_lms#865 E01). Liste courte decidee le 01/01/2027 :
             `universite_ou_grande_ecole` (Universite ou grande ecole), `superieur_prive` (Etablissement
@@ -4623,8 +4623,8 @@ components:
             `centre_de_formation_professionnelle` (Centre de formation professionnelle), `autre` (Autre,
             a preciser). Une valeur hors liste rend une 422.
 
-            Accepte mais PAS ENCORE exige : le front en ligne ne l'envoie pas. Il deviendra obligatoire
-            une fois le front deploye.
+            EXIGE (E01, etape 3) : absent, nul ou vide, il rend une 422. Les demandes anterieures, deposees
+            avant l'exigence, gardent un type nul (lu dans `SchoolRegistrationRequest`, nullable).
           example: "superieur_prive"
         type_etablissement_precision:
           type: string

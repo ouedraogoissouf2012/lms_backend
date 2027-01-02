@@ -58,6 +58,7 @@ final class PublicSchoolRequestTest extends TestCase
             'email_demandeur' => 'awa.kouassi@cabinet-kf.ci',
             'telephone_demandeur' => '+225 07 00 00 00 00',
             'nom_ecole' => 'Cabinet Kouassi Formation',
+            'type_etablissement' => 'centre_de_formation_professionnelle',
             'slug_souhaite' => 'cabinet-kouassi',
             'usage_prevu' => 'Formations comptabilite OHADA, promotions de 25 stagiaires.',
         ], $surcharges);
@@ -144,6 +145,8 @@ final class PublicSchoolRequestTest extends TestCase
             'nom du demandeur' => ['nom_demandeur'],
             'email du demandeur' => ['email_demandeur'],
             'nom de l ecole' => ['nom_ecole'],
+            // #1976 (E01, etape 3) : le type d'etablissement est exige.
+            'type d etablissement' => ['type_etablissement'],
             'usage prevu' => ['usage_prevu'],
         ];
     }

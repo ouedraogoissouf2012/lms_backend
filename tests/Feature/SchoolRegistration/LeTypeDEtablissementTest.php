@@ -21,9 +21,9 @@ use Tests\TestCase;
 /**
  * #1976 (frontend_lms#865 E01) — la demande d'ouverture déclare le type de l'établissement.
  *
- * Premier temps, TOLÉRANT : le type est accepté et validé, mais pas encore exigé. Le front en ligne ne l'envoie
- * pas ; le rendre obligatoire avant son déploiement donnerait une 422 à chaque demande. Une demande sans type,
- * nouvelle ou antérieure, se lit `null` (« non renseigné » à l'écran).
+ * Troisième temps (E01, étape 3) : le type est EXIGÉ. Le front qui l'envoie, et l'exige déjà à l'écran, est en
+ * production (frontend_lms#967, squash 91b3cb59). Une nouvelle demande sans type reçoit une 422 en français ; une
+ * demande antérieure, déposée en mode tolérant, garde son type nul et se lit `null` (« non renseigné » à l'écran).
  *
  * Le supradmin lit le type avec un vrai jeton, et chaque ligne lue suit la spec ; le superAdmin de deux écoles
  * existantes, avec le sien, ne lit rien : la file des demandes n'appartient à aucune école.
@@ -72,19 +72,27 @@ final class LeTypeDEtablissementTest extends TestCase
         }
     }
 
-    public function test_sans_type_la_demande_passe_encore_et_se_lit_non_renseignee(): void
+    public function test_sans_type_la_demande_est_refusee(): void
     {
-        $this->deposer('sans-type@exemple.ci')->assertCreated();
-        $this->deposer('type-nul@exemple.ci', ['type_etablissement' => null])->assertCreated();
+        foreach (['sans-type@exemple.ci' => [], 'type-nul@exemple.ci' => ['type_etablissement' => null], 'type-vide@exemple.ci' => ['type_etablissement' => '']] as $email => $surcharge) {
+            $this->deposer($email, $surcharge)
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['type_etablissement' => 'Choisissez le type de votre établissement.']);
+        }
+
+        $this->assertDatabaseCount('school_registration_requests', 0);
+    }
+
+    public function test_une_demande_anterieure_sans_type_se_lit_non_renseignee(): void
+    {
         SchoolRegistrationRequest::factory()->create(['email_demandeur' => 'anterieure@exemple.ci']);
+        $this->deposer('lycee@exemple.ci', ['type_etablissement' => 'lycee_ou_college'])->assertCreated();
 
         $lignes = $this->lignesLuesParLeSupradmin();
 
-        foreach (['sans-type@exemple.ci', 'type-nul@exemple.ci', 'anterieure@exemple.ci'] as $email) {
-            self::assertArrayHasKey('type_etablissement', $lignes[$email]);
-            self::assertNull($lignes[$email]['type_etablissement'], $email);
-            self::assertNull($lignes[$email]['type_etablissement_precision'], $email);
-        }
+        self::assertArrayHasKey('type_etablissement', $lignes['anterieure@exemple.ci']);
+        self::assertSame([null, null], self::typeDe($lignes['anterieure@exemple.ci']));
+        self::assertSame(['lycee_ou_college', null], self::typeDe($lignes['lycee@exemple.ci']));
     }
 
     public function test_un_second_depot_ne_change_pas_le_type_et_le_signale(): void
@@ -137,17 +145,16 @@ final class LeTypeDEtablissementTest extends TestCase
             ->assertCreated();
     }
 
-    public function test_la_spec_decrit_la_liste_exacte_et_ne_l_exige_pas_encore(): void
+    public function test_la_spec_decrit_la_liste_exacte_et_l_exige(): void
     {
         $spec = Yaml::parseFile(base_path('docs/openapi.yaml'));
         $entree = $spec['components']['schemas']['SchoolRegistrationRequestInput'];
 
-        self::assertSame(
-            [...array_column(TypeEtablissement::cases(), 'value'), null],
-            $entree['properties']['type_etablissement']['enum'],
-        );
+        self::assertSame(array_column(TypeEtablissement::cases(), 'value'), $entree['properties']['type_etablissement']['enum']);
+        self::assertFalse($entree['properties']['type_etablissement']['nullable'] ?? false);
         self::assertSame(191, $entree['properties']['type_etablissement_precision']['maxLength']);
-        self::assertNotContains('type_etablissement', $entree['required']);
+        self::assertContains('type_etablissement', $entree['required']);
+        self::assertNotContains('type_etablissement_precision', $entree['required']);
     }
 
     /**

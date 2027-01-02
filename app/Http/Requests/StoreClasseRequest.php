@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\PorteLaStructureLocale;
 use App\Services\Catalogue\CapaciteDeClasse;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -41,6 +42,11 @@ final class StoreClasseRequest extends FormRequest
             // La CAPACITÉ de la classe (#1115, #1358) : facultative, et vide (`null` ou 0)
             // veut dire sans limite. `CapaciteDeClasse` garde les mêmes bornes.
             'effectif' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:'.CapaciteDeClasse::MAXIMUM],
+            // #1967 (CL09) : « Sans limite », un choix EXPLICITE, qui contredit un nombre de places. Premier temps,
+            // TOLÉRANT : l'ancien envoi (`effectif` nul ou absent) passe encore (le front en ligne ne l'envoie pas).
+            'sans_limite' => ['sometimes', 'boolean'],
+            // #1967 (CL10) : émettre le code d'inscription avec la classe, en un seul geste ({@see NouvelleClasse}).
+            'emettre_code' => ['sometimes', 'boolean'],
             // L'existence et l'état de la Période sont vérifiés au point d'écriture,
             // dans l'établissement (#1208) : un `exists` ici ne lirait pas l'école.
             'training_session_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
@@ -51,13 +57,30 @@ final class StoreClasseRequest extends FormRequest
     /**
      * @return array{libelle: string, code: string|null, description: string|null, effectif: int, training_session_id: int|null, filiere_id?: int|null, niveau_id?: int|null}
      */
+    /** #1967 (CL09) : un nombre de places ET « Sans limite » se contredisent. */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $v): void {
+            if ($this->boolean('sans_limite') && $this->integer('effectif') > 0) {
+                $v->errors()->add('sans_limite', 'Choisissez un nombre de places ou « Sans limite », pas les deux.');
+            }
+        });
+    }
+
+    /** #1967 (CL10) : le code d'inscription est émis avec la classe. */
+    public function emettreCode(): bool
+    {
+        return $this->boolean('emettre_code');
+    }
+
     public function donnees(): array
     {
         return [
             'libelle' => (string) $this->string('libelle'),
             'code' => $this->has('code') ? (string) $this->string('code') : null,
             'description' => $this->has('description') ? (string) $this->string('description') : null,
-            'effectif' => $this->integer('effectif', 0),
+            // « Sans limite » est la capacité 0 ({@see CapaciteDeClasse}) : aucune migration.
+            'effectif' => $this->boolean('sans_limite') ? 0 : $this->integer('effectif', 0),
             'training_session_id' => $this->filled('training_session_id') ? $this->integer('training_session_id') : null,
             ...$this->structure(),
         ];

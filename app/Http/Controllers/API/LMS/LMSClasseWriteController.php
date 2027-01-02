@@ -10,7 +10,7 @@ use App\Http\Controllers\Concerns\RespondsWithJson;
 use App\Http\Presenters\ClasseEnVue;
 use App\Http\Requests\StoreClasseRequest;
 use App\Http\Requests\UpdateClasseRequest;
-use App\Services\Catalogue\LocalClasseCreator;
+use App\Services\Catalogue\NouvelleClasse;
 use App\Services\Catalogue\LocalClasseEditor;
 use Illuminate\Http\JsonResponse;
 
@@ -29,19 +29,20 @@ final class LMSClasseWriteController extends AuthenticatedController
     use RespondsWithJson;
 
     public function __construct(
-        private readonly LocalClasseCreator $classes,
+        private readonly NouvelleClasse $classes,
         private readonly LocalClasseEditor $edition,
     ) {}
 
     public function store(StoreClasseRequest $request): JsonResponse
     {
         try {
-            $classe = $this->classes->creer($request->donnees());
+            ['classe' => $classe, 'code_inscription' => $code] = $this->classes->creer($request->donnees(), $request->emettreCode());
         } catch (BusinessException $e) {
             return $this->errorResponse($e->getMessage(), $e->statutHttp(), reason: $e->reason);
         }
 
-        return $this->successResponse(ClasseEnVue::de($classe), 'Classe créée.', 201);
+        // #1967 (CL10) : le code d'inscription, émis avec la classe, est rendu en clair cette seule fois ; `null` sinon.
+        return $this->successResponse([...ClasseEnVue::de($classe), 'code_inscription' => $code], 'Classe créée.', 201);
     }
 
     public function update(UpdateClasseRequest $request, int $classe): JsonResponse

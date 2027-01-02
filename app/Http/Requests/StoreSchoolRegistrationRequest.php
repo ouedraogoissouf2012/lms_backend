@@ -55,7 +55,7 @@ final class StoreSchoolRegistrationRequest extends FormRequest
             'telephone_demandeur' => ['nullable', 'string', 'max:40'],
             'nom_ecole' => ['required', 'string', 'max:191'],
             // `Rule::in` plutôt que `Rule::enum` : le message français se clé sur `in`, pas sur un nom de classe.
-            'type_etablissement' => ['required', 'string', Rule::in(array_column(TypeEtablissement::cases(), 'value'))],
+            'type_etablissement' => ['nullable', 'string', Rule::in(array_column(TypeEtablissement::cases(), 'value'))],
             'type_etablissement_precision' => [
                 'nullable', 'string', 'max:191',
                 'required_if:type_etablissement,'.TypeEtablissement::Autre->value,

@@ -149,6 +149,7 @@ final class PublicSchoolRequestHardeningTest extends TestCase
             'email_demandeur' => 'direction@ecole.ci',
             'telephone_demandeur' => '70000000',
             'nom_ecole' => 'Ecole des Palmiers',
+            'type_etablissement' => 'centre_de_formation_professionnelle',
             'usage_prevu' => 'Formation continue pour une trentaine de stagiaires.',
         ], $remplace);
     }

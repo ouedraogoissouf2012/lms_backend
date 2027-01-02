@@ -83,6 +83,7 @@ final class ParcoursEcoleAutonomeTest extends TestCase
                 'email_demandeur' => 'titulaire@ecole-demo.test',
                 'telephone_demandeur' => '0700000000',
                 'nom_ecole' => 'Ecole Demo Autonome',
+                'type_etablissement' => 'centre_de_formation_professionnelle',
                 'slug_souhaite' => 'ecole-demo',
                 'usage_prevu' => 'Former nos stagiaires en bureautique, en ligne et en presentiel.',
             ])->assertCreated();
